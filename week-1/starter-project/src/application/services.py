@@ -12,7 +12,13 @@ from datetime import datetime
 from typing import Optional
 
 from src.application.ports import IncidentRepositoryPort
-from src.domain.models import IncidentStatus, SeverityLevel, TriageResult
+from src.domain.models import (
+    Incident,
+    IncidentStatus,
+    SeverityLevel,
+    SLAEvaluation,
+    TriageResult,
+)
 from src.domain.sla_calculator import evaluate_sla_status
 from src.domain.triage_rules import classify_incident_report
 
@@ -22,6 +28,18 @@ MAX_RAW_TEXT_LENGTH = 4000
 
 class ValidationError(Exception):
     """Solicitud de triaje con campos vacíos o fuera de los límites permitidos."""
+
+
+class IncidentNotFoundError(Exception):
+    """El incidente solicitado no existe en el repositorio."""
+
+
+@dataclass(frozen=True)
+class CreatedIncident:
+    """Incidente recién registrado junto con el triaje que decidió su clasificación."""
+
+    incident: Incident
+    triage: TriageResult
 
 
 @dataclass(frozen=True)
@@ -120,3 +138,47 @@ class IncidentService:
             breached_count=breached_count,
             incidents=items,
         )
+
+    def create_incident(
+        self, incident_id: str, title: str, raw_text: str, created_at: datetime
+    ) -> CreatedIncident:
+        """Registra un incidente nuevo en estado `OPEN`, clasificado por el motor de triaje.
+
+        `incident_id` y `created_at` son obligatorios aquí: generar un identificador por
+        defecto o leer el reloj del sistema es responsabilidad del adaptador de entrada
+        (Constitución, Principio I). La severidad, el componente y el síntoma salen
+        exclusivamente de `classify_incident_report` (vía `triage_incident`).
+
+        Raises:
+            ValidationError: si `title`, `incident_id` o `raw_text` son inválidos, o si
+                ya existe un incidente con ese `incident_id` (no se sobrescribe).
+        """
+        if not title.strip():
+            raise ValidationError("title no puede estar vacío.")
+        triage = self.triage_incident(incident_id, raw_text)
+        if self._repository.get_incident(triage.incident_id) is not None:
+            raise ValidationError(f"Ya existe un incidente con incident_id {triage.incident_id!r}.")
+
+        incident = Incident(
+            incident_id=triage.incident_id,
+            title=title.strip(),
+            component=triage.component,
+            severity=triage.severity,
+            status="OPEN",
+            created_at=created_at,
+            symptom_category=triage.symptom_category,
+        )
+        self._repository.save_incident(incident)
+        return CreatedIncident(incident=incident, triage=triage)
+
+    def evaluate_incident_sla(self, incident_id: str, reference_time: datetime) -> SLAEvaluation:
+        """Evalúa el SLA de un incidente persistido delegando en el dominio.
+
+        Raises:
+            IncidentNotFoundError: si no existe un incidente con ese `incident_id`.
+            ValueError: si `reference_time` (o las fechas del incidente) tienen `tzinfo`.
+        """
+        incident = self._repository.get_incident(incident_id.strip())
+        if incident is None:
+            raise IncidentNotFoundError(f"No existe un incidente con incident_id {incident_id!r}.")
+        return evaluate_sla_status(incident, reference_time=reference_time)

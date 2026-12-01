@@ -1,12 +1,16 @@
 # Runtime reproducible de H004 (ADR-004): api + db.
+# db usa pgvector y expone 5432 al host (API en contenedor y servidor MCP local).
+# Las variables GEMINI_* se leen del entorno o del archivo .env.
 # Credenciales de desarrollo local fijas abajo; NO aptas para un entorno de producción real.
 services:
   db:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: incidentops
       POSTGRES_PASSWORD: incidentops
       POSTGRES_DB: incidentops
+    ports:
+      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -23,6 +27,9 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://incidentops:incidentops@db:5432/incidentops
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL}
     ports:
       - "8000:8000"
     healthcheck:

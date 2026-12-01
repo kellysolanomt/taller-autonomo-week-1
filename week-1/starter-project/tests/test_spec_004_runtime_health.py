@@ -292,7 +292,7 @@ def test_docker_compose_declara_api_y_db_con_healthchecks_y_depends_on():
 
     assert "db:" in contents
     assert "api:" in contents
-    assert "postgres:16-alpine" in contents
+    assert "pgvector/pgvector:pg16" in contents
     assert "pg_isready" in contents
     assert "pgdata" in contents  # volumen con nombre
     assert "condition: service_healthy" in contents

@@ -81,3 +81,34 @@ class TriageResult:
     symptom_category: SymptomCategory = "other"
     impact_scope: ImpactScope = "global"
     consistency_ratio: float = 1.0
+
+
+@dataclass(frozen=True)
+class SimilarIncidentMatch:
+    """Incidente recuperado por similitud semántica.
+
+    `similarity_score` está en el rango [0.0, 1.0]; `snippet` es un extracto del texto
+    del incidente que justifica la coincidencia.
+    """
+
+    incident_id: str
+    title: str
+    component: str
+    status: IncidentStatus
+    similarity_score: float
+    snippet: str
+
+
+@dataclass(frozen=True)
+class DuplicateDetectionResult:
+    """Veredicto de detección de duplicados abiertos.
+
+    `duplicate_of` es un subconjunto de `candidate_ids` (los candidatos evaluados);
+    `strategy` nombra el método que produjo el veredicto y `rationale` lo explica.
+    """
+
+    is_duplicate: bool
+    duplicate_of: list[str]
+    strategy: str
+    rationale: str
+    candidate_ids: list[str]

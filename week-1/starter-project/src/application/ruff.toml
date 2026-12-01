@@ -9,4 +9,9 @@ ban-relative-imports = "parents"
 "pydantic" = { msg = "La aplicación no puede depender de Pydantic (Constitución, Artículo 2.2 / Principio II)." }
 "sqlite3" = { msg = "La aplicación no puede depender de sqlite3 (Constitución, Artículo 2.2 / Principio II)." }
 "psycopg" = { msg = "La aplicación no puede depender de psycopg (Constitución, Artículo 2.2 / Principio II; ADR-004)." }
-"src.adapters" = { msg = "La aplicación solo conoce puertos, no adaptadores concretos (Constitución, Artículo 2.2 / Principio II)." }
+"mcp" = { msg = "La aplicación no puede depender de mcp (Constitución, Artículo 2.2 / Principio II)." }
+"langgraph" = { msg = "La aplicación no puede depender de langgraph (Constitución, Artículo 2.2 / Principio II)." }
+"langchain_core" = { msg = "La aplicación no puede depender de langchain_core (Constitución, Artículo 2.2 / Principio II)." }
+"langchain_google_genai" = { msg = "La aplicación no puede depender de langchain_google_genai (Constitución, Artículo 2.2 / Principio II)." }
+"pgvector" = { msg = "La aplicación no puede depender de pgvector (Constitución, Artículo 2.2 / Principio II)." }
+"src.adapters" ={ msg = "La aplicación solo conoce puertos, no adaptadores concretos (Constitución, Artículo 2.2 / Principio II)." }

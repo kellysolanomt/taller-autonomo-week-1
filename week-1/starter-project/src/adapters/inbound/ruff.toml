@@ -6,6 +6,13 @@ ban-relative-imports = "parents"
 [lint.flake8-tidy-imports.banned-api]
 "sqlite3" = { msg = "Los adaptadores de entrada no acceden a sqlite3 directamente; usar src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
 "psycopg" = { msg = "Los adaptadores de entrada no acceden a psycopg directamente; usar src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II; ADR-004)." }
-"src.incident_repository" = { msg = "No importar el repositorio concreto; resolver vía src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
+"langgraph" = { msg = "Los adaptadores de entrada no acceden a langgraph directamente; usar src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
+"langchain_core" = { msg = "Los adaptadores de entrada no acceden a langchain_core directamente; usar src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
+"langchain_google_genai" = { msg = "Los adaptadores de entrada no acceden a langchain_google_genai directamente; usar src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
+"pgvector" = { msg = "Los adaptadores de entrada no acceden a pgvector directamente; usar src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
+"src.adapters.outbound.pgvector_semantic_store" = { msg = "No importar el adaptador concreto; resolver vía src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
+"src.adapters.outbound.langgraph_duplicate_detector" = { msg = "No importar el adaptador concreto; resolver vía src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
+"src.adapters.outbound.langgraph_triage_agent" = { msg = "No importar el adaptador concreto; resolver vía src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
+"src.incident_repository" ={ msg = "No importar el repositorio concreto; resolver vía src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
 "src.adapters.outbound.sqlite_repository" = { msg = "No importar el repositorio concreto; resolver vía src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
 "src.adapters.outbound.postgres_repository" = { msg = "No importar el repositorio concreto; resolver vía src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II; ADR-004)." }

@@ -5,10 +5,12 @@ aplicación nunca conocen qué motor concreto hay detrás de `IncidentRepository
 """
 
 import os
+from typing import Optional
 
 from src.adapters.outbound.postgres_repository import PostgresIncidentRepository
 from src.adapters.outbound.sqlite_repository import SQLiteIncidentRepository
 from src.application.ports import IncidentRepositoryPort
+from src.application.services import IncidentService
 
 _SQLITE_SCHEME = "sqlite:///"
 _POSTGRESQL_SCHEME = "postgresql://"
@@ -41,3 +43,15 @@ def get_incident_repository() -> IncidentRepositoryPort:
     """
     database_url = os.environ.get("DATABASE_URL", _DEFAULT_DATABASE_URL)
     return create_repository(database_url)
+
+
+def create_incident_service(database_url: Optional[str] = None) -> IncidentService:
+    """Construye `IncidentService` con el repositorio adecuado (punto único de cableado).
+
+    Con `database_url` explícito usa `create_repository`; sin él, lee `DATABASE_URL` vía
+    `get_incident_repository` (por defecto `sqlite:///:memory:`).
+    """
+    repository = (
+        create_repository(database_url) if database_url is not None else get_incident_repository()
+    )
+    return IncidentService(repository)

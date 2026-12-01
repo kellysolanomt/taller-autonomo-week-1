@@ -7,7 +7,12 @@ nunca una implementación concreta.
 
 from typing import Optional, Protocol, runtime_checkable
 
-from src.domain.models import Incident
+from src.domain.models import (
+    DuplicateDetectionResult,
+    Incident,
+    IncidentStatus,
+    SimilarIncidentMatch,
+)
 
 
 @runtime_checkable
@@ -28,3 +33,46 @@ class IncidentRepositoryPort(Protocol):
 
     def check_health(self) -> bool:
         """Verifica la conectividad con el almacenamiento subyacente (preparación H004)."""
+
+
+@runtime_checkable
+class IncidentSemanticSearchPort(Protocol):
+    """Puerto de salida de búsqueda semántica sobre incidentes."""
+
+    def index_incident(
+        self,
+        incident_id: str,
+        title: str,
+        raw_text: str,
+        component: str,
+        status: IncidentStatus,
+    ) -> None:
+        """Indexa (o reindexa) un incidente para que pueda recuperarse por similitud."""
+
+    def search_similar(
+        self,
+        query_text: str,
+        limit: int = 5,
+        only_open: bool = True,
+        exclude_incident_id: Optional[str] = None,
+        min_similarity: float = 0.45,
+    ) -> list[SimilarIncidentMatch]:
+        """Incidentes similares a `query_text`, ordenados por similitud descendente.
+
+        Descarta los de `similarity_score < min_similarity`, excluye `exclude_incident_id`
+        y, con `only_open=True`, omite los `RESOLVED`. Devuelve como máximo `limit`.
+        """
+
+
+@runtime_checkable
+class DuplicateDetectorPort(Protocol):
+    """Puerto de salida de detección de duplicados abiertos."""
+
+    def detect_open_duplicates(
+        self,
+        incident_id: str,
+        title: str,
+        raw_text: str,
+        duplicate_group_key: str,
+    ) -> DuplicateDetectionResult:
+        """Evalúa si el incidente duplica alguno abierto (clave `<component>:<symptom>` + texto)."""
