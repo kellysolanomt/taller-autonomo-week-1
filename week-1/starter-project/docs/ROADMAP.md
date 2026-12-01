@@ -26,3 +26,9 @@ Hoja de ruta de producto y operaciones. Los hitos se presentan en orden de evolu
 - **Objetivo:** Preparar el servicio para una ejecución reproducible en contenedores, con una base de datos relacional dedicada y un chequeo real de conectividad operativa.
 - **Resultados esperados:** El servicio arranca de forma reproducible en contenedores, opera contra su base de datos dedicada y reporta de forma fiable si la conectividad con ella es operativa.
 - **Fuera de alcance:** Alta disponibilidad, replicación o respaldo automatizado, orquestación multi-entorno, monitoreo avanzado y contratos o rutas de interfaz aún no definidos.
+
+## H005 — Triaje agéntico con respaldo determinista
+
+- **Objetivo:** Sustituir las reglas literales de clasificación de severidad, componente, equipo y clave de correlación por un agente inteligente que utilice el historial de incidentes similares como referencia, conservando el motor determinista como respaldo automático.
+- **Resultados esperados:** La clasificación se apoya en incidentes similares previos; si el agente no está disponible o falla, el motor determinista responde automáticamente; el comportamiento es equivalente en REST, CLI y MCP.
+- **Fuera de alcance:** Aprendizaje o reentrenamiento automático, edición manual de la clasificación, escalamiento o reasignación automática y contratos o rutas de interfaz aún no definidos.

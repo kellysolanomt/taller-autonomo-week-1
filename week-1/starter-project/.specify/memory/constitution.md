@@ -1,26 +1,24 @@
 <!--
 Sync Impact Report
-Version change: 1.0.0 → 1.1.0
-Ratificación: sin cambios (2026-11-21); esta enmienda solo actualiza contenido material de un
-  principio existente.
+Version change: 1.1.0 → 1.2.0 (MINOR)
+Ratificación: sin cambios (2026-11-21). Última enmienda: 2026-12-01.
 Principios modificados:
-  - III. Gobernanza del Stack Tecnológico (ADR-001) → III. Gobernanza del Stack Tecnológico
-    (ADR-001, ADR-004): incorpora la decisión aprobada en ADR-004 — persistencia dual
-    SQLite/PostgreSQL sin ORM, driver `psycopg[binary]` para PostgreSQL, selección exclusiva vía
-    `DATABASE_URL` (`sqlite:///...` | `postgresql://...`), y timestamps como texto ISO 8601 en
-    ambos motores para paridad exacta de comparación.
-Ajustes menores de trazabilidad (no cuentan como principio nuevo):
-  - II. Arquitectura Hexagonal Estricta: aclara que `src/adapters/outbound/` hoy implementa dos
-    motores concretos (SQLite y PostgreSQL, ADR-004) detrás del mismo puerto.
-  - Restricciones de Dominio y Seguridad → Seguridad SQL: generaliza el placeholder parametrizado
-    a ambos motores (`?` en SQLite, `%s` en PostgreSQL).
-Secciones añadidas: ninguna.
-Secciones eliminadas: ninguna.
-Plantillas dependientes: no se modifican en este comando (alcance limitado a la Constitución);
-  revisar en la próxima ejecución de /speckit-plan, /speckit-tasks y /speckit-checklist de la
-  Feature 004 que no citen el stack de persistencia obsoleto (solo SQLite).
-Deferred TODOs: ninguno — ver sección "Next Actions" de la respuesta del agente para los intents
-  no gobernados por esta enmienda (especificar la Feature 004 con /speckit-specify).
+  - I. Núcleo Determinista Único: el dominio permanece 100 % puro y determinista;
+    `classify_incident_report` se preserva como baseline y fallback; el dominio MUST NOT importar
+    SDKs de LLM, LangGraph ni MCP.
+  - II. Arquitectura Hexagonal Estricta: añade `TriageClassifierPort` a los puertos de salida y
+    aclara que `src/adapters/outbound/` también aloja clasificadores con IA.
+  - IV. Verificación Estática de Fronteras: la verificación Ruff cubre también los SDKs de
+    LLM/LangGraph/MCP en `src/domain/`.
+  - V. Calidad mediante Pruebas BDD: pruebas de clasificadores con IA 100 % offline con dobles.
+Principios añadidos:
+  - VI. Clasificadores de Triaje con IA (ADR-006): ubicación en adaptadores de salida, puerto
+    `TriageClassifierPort`, fallback determinista garantizado y pruebas offline.
+Secciones añadidas: ninguna. Secciones eliminadas: ninguna.
+Nota de trazabilidad: la decisión se registra en `docs/adr/006-...md` (la solicitud la citó como
+  "ADR-005", número ya ocupado por el adaptador MCP).
+Deferred TODOs: ninguno. Intents diferidos (Next Actions): actualizar `AGENTS.md` y
+  `src/domain/ruff.toml`; especificar H005 con /speckit-specify.
 -->
 
 # IncidentOps Constitution
@@ -31,15 +29,18 @@ Deferred TODOs: ninguno — ver sección "Next Actions" de la respuesta del agen
 La única fuente de verdad del negocio vive en `src/domain/` (`models.py`, `triage_rules.py`,
 `sla_calculator.py`). Ninguna regla de triaje, SLA, severidad, equipo, estado o duplicados
 MUST NOT reimplementarse en `src/application/` ni en `src/adapters/`; esos módulos SOLO orquestan
-o traducen, nunca redefinen la regla. El dominio MUST ser determinista: el tiempo de referencia
-(`reference_time`) se inyecta desde el borde y el dominio MUST NOT leer el reloj del sistema. Los
-datetimes MUST ser naive en hora local; cualquier `tzinfo` presente en `created_at`, `resolved_at`
-o `reference_time` MUST lanzar `ValueError`.
+o traducen, nunca redefinen la regla. El dominio MUST permanecer 100 % puro y determinista: el
+tiempo de referencia (`reference_time`) se inyecta desde el borde y el dominio MUST NOT leer el
+reloj del sistema. El dominio MUST preservar `classify_incident_report` como línea base y fallback
+determinista del triaje, y MUST NOT importar SDKs de LLM, LangGraph ni MCP. Los datetimes MUST ser
+naive en hora local; cualquier `tzinfo` presente en `created_at`, `resolved_at` o `reference_time`
+MUST lanzar `ValueError`.
 
 Rationale: un único lugar de verdad para las reglas de negocio es lo que permite que REST, CLI y
-futuros adaptadores (MCP) devuelvan exactamente la misma clasificación y el mismo cálculo de SLA;
-duplicar la regla en un adaptador introduce divergencia silenciosa, y leer el reloj del sistema
-rompe la reproducibilidad de las pruebas y de las auditorías de SLA.
+MCP devuelvan exactamente la misma clasificación y el mismo cálculo de SLA; duplicar la regla en un
+adaptador introduce divergencia silenciosa, y leer el reloj del sistema rompe la reproducibilidad
+de las pruebas y de las auditorías de SLA. Mantener el dominio libre de SDKs de IA garantiza que
+el fallback determinista exista siempre, incluso sin conexión o sin cuota (ADR-006).
 
 ### II. Arquitectura Hexagonal Estricta (ADR-003)
 `src/domain/` MUST NOT importar FastAPI, Typer, `sqlite3`, Pydantic ni ningún adaptador. Los casos
@@ -50,7 +51,8 @@ adaptadores primarios — FastAPI y Typer hoy — traduciendo cada solicitud ext
 mismo `IncidentService`; esta carpeta MUST quedar preparada para incorporar futuros adaptadores de
 entrada (p. ej. MCP) reutilizando el servicio existente, sin duplicar lógica de traducción ni de
 negocio. `src/adapters/outbound/` aloja los adaptadores secundarios (persistencia, chequeos de
-conectividad); MUST ser intercambiable y seleccionarse en tiempo de ejecución a través de la
+conectividad y clasificadores de triaje con IA que implementan `TriageClassifierPort`, definido en
+`src/application/ports.py`, ADR-006); MUST ser intercambiable y seleccionarse en tiempo de ejecución a través de la
 variable `DATABASE_URL`, sin que `src/domain/` ni `src/application/` conozcan el motor concreto.
 Hoy implementa dos motores concretos detrás del mismo `IncidentRepositoryPort` — SQLite y
 PostgreSQL (ADR-004) — y cualquier motor adicional futuro MUST integrarse del mismo modo, sin
@@ -89,8 +91,9 @@ ADR cerraron explícitamente.
 ### IV. Verificación Estática de Fronteras Hexagonales (Ruff)
 `uv run ruff check src/` MUST ejecutarse y pasar en verde antes de integrar cualquier cambio en
 `src/`. Esta verificación MUST incluir la detección de imports prohibidos en `src/domain/`
-(FastAPI, Typer, `sqlite3`, Pydantic o cualquier adaptador) para que una violación del Principio II
-falle en CI/revisión y no dependa solo de la revisión humana.
+(FastAPI, Typer, `sqlite3`, Pydantic, SDKs de LLM, LangGraph, MCP o cualquier adaptador) para que
+una violación de los Principios I, II o VI falle en CI/revisión y no dependa solo de la revisión
+humana.
 
 Rationale: la arquitectura hexagonal es tan fuerte como su verificación; sin un chequeo estático
 automatizado, la frontera dominio/adaptador se erosiona con el tiempo sin que nadie lo note hasta
@@ -102,11 +105,26 @@ escenarios BDD en formato Given/When/Then, ejecutados con `uv run pytest -v`, y 
 pasar en verde antes de integrar cualquier cambio. Las pruebas MUST ser deterministas — sin reloj
 de pared, con `reference_time` fijo — y MUST cubrir los bordes de SLA ya fijados en ADR-002. Antes
 de refactorizar código existente se escriben pruebas de caracterización que capturen el
-comportamiento vigente.
+comportamiento vigente. Las pruebas de todo clasificador con IA MUST ejecutarse 100 % offline
+mediante dobles de prueba, sin red, claves de API ni cuota de LLM.
 
 Rationale: el dominio es puro y determinista precisamente para que sea exhaustivamente verificable;
 las pruebas BDD son el contrato ejecutable entre la especificación funcional (`specs/`) y el código,
 y son la única defensa contra regresiones silenciosas en el cálculo de SLA o en el triaje.
+
+### VI. Clasificadores de Triaje con IA (ADR-006)
+Todo clasificador de triaje basado en IA (agente, LangGraph, LLM) MUST residir en
+`src/adapters/outbound/` e implementar `TriageClassifierPort`; MUST NOT vivir en `src/domain/` ni
+en `src/application/`. El fallback determinista MUST estar garantizado: si el clasificador con IA
+falla, no tiene conexión o agota su cuota, el triaje MUST resolverse con `classify_incident_report`
+del dominio, sin error visible para el llamador. La orquestación del respaldo ocurre en un único
+punto de la capa de aplicación (`IncidentService`), de modo que REST, CLI y MCP exhiban idéntico
+comportamiento. Las pruebas automatizadas de estos clasificadores MUST ser 100 % offline, con
+dobles de prueba.
+
+Rationale: separa la capacidad probabilística del núcleo determinista; el agente mejora la
+cobertura frente a reportes parafraseados y falsos negativos (p. ej. IDOR), mientras que el
+dominio puro asegura disponibilidad y reproducibilidad (ADR-006).
 
 ## Restricciones de Dominio y Seguridad
 
@@ -163,4 +181,4 @@ enmiendas verbales ni cambios de regla sin su ADR correspondiente.
 (un nuevo puerto, un nuevo adaptador) MUST justificarse contra los principios aquí fijados. Use
 `AGENTS.md` como guía operativa de desarrollo en el día a día.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-21 | **Last Amended**: 2026-11-24
+**Version**: 1.2.0 | **Ratified**: 2026-11-21 | **Last Amended**: 2026-12-01
