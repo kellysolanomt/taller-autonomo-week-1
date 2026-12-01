@@ -8,7 +8,7 @@ from typing import Optional
 
 import typer
 
-from src.adapters.outbound.factory import get_incident_repository
+from src.adapters.outbound.factory import create_incident_service
 from src.application.services import IncidentService, ValidationError
 
 
@@ -41,7 +41,9 @@ def create_cli_app(service: IncidentService) -> typer.Typer:
             print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
             raise typer.Exit(code=1)
 
-        print(json.dumps(asdict(result), ensure_ascii=False))
+        body = asdict(result)
+        body["similar_incident_ids"] = list(result.similar_incident_ids)
+        print(json.dumps(body, ensure_ascii=False))
 
     @app.command()
     def summary(
@@ -68,7 +70,7 @@ def create_cli_app(service: IncidentService) -> typer.Typer:
     return app
 
 
-app = create_cli_app(IncidentService(get_incident_repository()))
+app = create_cli_app(create_incident_service())
 
 if __name__ == "__main__":
     app()

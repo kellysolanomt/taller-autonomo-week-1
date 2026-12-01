@@ -70,6 +70,11 @@ class TriageResult:
 
     `duplicate_group_key` sigue el formato `<component>:<symptom_category>`; dos
     incidentes con la misma clave se consideran candidatos a duplicado.
+
+    `strategy` nombra el motor que produjo el resultado: `"heuristic"` (reglas, sin agente
+    cableado), `"langgraph_agent"` o `"heuristic_fallback"` (agente intentado o no
+    disponible). `similar_incident_ids` son los incidentes del historial usados como
+    referencia (máximo 3, sin el propio `incident_id`).
     """
 
     incident_id: str
@@ -81,6 +86,8 @@ class TriageResult:
     symptom_category: SymptomCategory = "other"
     impact_scope: ImpactScope = "global"
     consistency_ratio: float = 1.0
+    strategy: str = "heuristic"
+    similar_incident_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

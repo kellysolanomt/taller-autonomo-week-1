@@ -13,14 +13,14 @@ from src.adapters.inbound.api.schemas import (
     TriageRequestSchema,
     TriageResponseSchema,
 )
-from src.adapters.outbound.factory import get_incident_repository
+from src.adapters.outbound.factory import create_incident_service
 from src.application.services import IncidentService, ValidationError
 
 
 def create_app(service: Optional[IncidentService] = None) -> FastAPI:
     """Construye la aplicación FastAPI con sus rutas, aisladas del dominio."""
     app = FastAPI(title="IncidentOps - Triaje y Resumen de Incidentes")
-    service = service or IncidentService(get_incident_repository())
+    service = service or create_incident_service()
 
     @app.exception_handler(Exception)
     def handle_unexpected_error(_request, exc: Exception) -> JSONResponse:

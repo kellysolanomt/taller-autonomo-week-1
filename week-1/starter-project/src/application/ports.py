@@ -12,6 +12,7 @@ from src.domain.models import (
     Incident,
     IncidentStatus,
     SimilarIncidentMatch,
+    TriageResult,
 )
 
 
@@ -62,6 +63,18 @@ class IncidentSemanticSearchPort(Protocol):
         Descarta los de `similarity_score < min_similarity`, excluye `exclude_incident_id`
         y, con `only_open=True`, omite los `RESOLVED`. Devuelve como máximo `limit`.
         """
+
+
+@runtime_checkable
+class TriageClassifierPort(Protocol):
+    """Puerto de salida de clasificación de triaje (ADR-006).
+
+    Recibe entradas ya validadas por `IncidentService`; puede lanzar excepciones, que el
+    servicio contiene con el respaldo determinista.
+    """
+
+    def classify(self, incident_id: str, raw_text: str) -> TriageResult:
+        """Clasifica un reporte de incidente y devuelve su triaje."""
 
 
 @runtime_checkable

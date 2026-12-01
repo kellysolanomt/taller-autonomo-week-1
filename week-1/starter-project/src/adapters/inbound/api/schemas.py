@@ -30,6 +30,8 @@ class TriageResponseSchema(BaseModel):
     symptom_category: SymptomCategory
     impact_scope: ImpactScope
     consistency_ratio: float
+    strategy: str = "heuristic"
+    similar_incident_ids: list[str] = []
 
 
 class ActiveIncidentItemSchema(BaseModel):

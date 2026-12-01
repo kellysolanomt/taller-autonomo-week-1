@@ -7,16 +7,17 @@ y el calculador de SLA (`src.domain.sla_calculator`), sin reimplementar ninguna 
 de negocio: el repositorio solo persiste, el dominio solo calcula.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Optional
+from typing import Optional, get_args
 
-from src.application.ports import IncidentRepositoryPort
+from src.application.ports import IncidentRepositoryPort, TriageClassifierPort
 from src.domain.models import (
     Incident,
     IncidentStatus,
     SeverityLevel,
     SLAEvaluation,
+    TeamName,
     TriageResult,
 )
 from src.domain.sla_calculator import evaluate_sla_status
@@ -67,8 +68,13 @@ class ActiveIncidentsSummary:
 class IncidentService:
     """Casos de uso de triaje y resumen, reutilizables por cualquier adaptador de entrada."""
 
-    def __init__(self, repository: IncidentRepositoryPort) -> None:
+    def __init__(
+        self,
+        repository: IncidentRepositoryPort,
+        triage_classifier: Optional[TriageClassifierPort] = None,
+    ) -> None:
         self._repository = repository
+        self._triage_classifier = triage_classifier
 
     def check_health(self) -> bool:
         """Verifica la conectividad real con el repositorio inyectado (H004).
@@ -100,7 +106,33 @@ class IncidentService:
                 f"raw_text excede el máximo de {MAX_RAW_TEXT_LENGTH} caracteres."
             )
 
-        return classify_incident_report(clean_incident_id, raw_text)
+        if self._triage_classifier is None:
+            return classify_incident_report(clean_incident_id, raw_text)
+        return self._classify_with_safety_net(clean_incident_id, raw_text)
+
+    def _classify_with_safety_net(self, incident_id: str, raw_text: str) -> TriageResult:
+        """Usa el clasificador inyectado; ante fallo o salida inválida, respaldo determinista.
+
+        Único punto de orquestación del respaldo (Constitución, Principio VI): REST, CLI y
+        MCP heredan este comportamiento sin lógica propia.
+        """
+        assert self._triage_classifier is not None
+        try:
+            result = self._triage_classifier.classify(incident_id, raw_text)
+        except Exception:  # noqa: BLE001 - cualquier fallo del clasificador degrada al respaldo
+            return replace(
+                classify_incident_report(incident_id, raw_text), strategy="heuristic_fallback"
+            )
+        if (
+            result.severity not in get_args(SeverityLevel)
+            or result.recommended_team not in get_args(TeamName)
+        ):
+            return replace(
+                classify_incident_report(incident_id, raw_text),
+                strategy="heuristic_fallback",
+                similar_incident_ids=tuple(result.similar_incident_ids)[:3],
+            )
+        return result
 
     def get_active_incidents_summary(
         self, component_filter: Optional[str], reference_time: datetime

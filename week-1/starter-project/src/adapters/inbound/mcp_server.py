@@ -17,7 +17,7 @@ from mcp.server import MCPServer
 from src.adapters.outbound.factory import create_incident_service
 from src.application.ports import IncidentSemanticSearchPort
 from src.application.services import IncidentNotFoundError, IncidentService, ValidationError
-from src.domain.models import Incident
+from src.domain.models import Incident, TriageResult
 
 
 def _log(message: str) -> None:
@@ -46,6 +46,13 @@ def _incident_to_dict(incident: Incident) -> dict[str, Any]:
     return body
 
 
+def _triage_to_dict(triage: TriageResult) -> dict[str, Any]:
+    """Serializa un `TriageResult`; `similar_incident_ids` (tupla en dominio) sale como lista."""
+    body = asdict(triage)
+    body["similar_incident_ids"] = list(triage.similar_incident_ids)
+    return body
+
+
 def _error(exc: Exception, code: int) -> dict[str, Any]:
     _log(f"error {code}: {exc}")
     return {"error": str(exc), "code": code}
@@ -65,11 +72,15 @@ def build_server(
     def triage_incident(incident_id: str, raw_text: str) -> dict:
         """Clasifica un reporte de incidente en texto libre sin guardar nada.
 
-        Funcionamiento y efectos: aplica el motor de triaje determinista (severidad P0-P3 por
-        síntoma y alcance de impacto, nunca por palabras de urgencia como "urgente"), y
-        recomienda un equipo y una clave de duplicados. Es de SOLO CONSULTA: no persiste ni
-        modifica estado. Úsala para evaluar un reporte antes de registrarlo con
-        `create_incident`.
+        Funcionamiento y efectos: clasifica con un agente que consulta primero la memoria
+        semántica (incidentes ya registrados, abiertos y resueltos; hasta 3 con similitud
+        >= 0.45) para mantener `component`, `recommended_team` y `duplicate_group_key`
+        coherentes con el historial. La severidad P0-P3 sale del síntoma y el alcance de
+        impacto, nunca de palabras de urgencia como "urgente". Si el agente no está
+        disponible (sin `GEMINI_API_KEY`), el proveedor falla o excede el tiempo, o propone
+        valores inválidos, se usa automáticamente el motor determinista de reglas, sin error
+        visible. Es de SOLO CONSULTA: no persiste ni modifica estado. Úsala para evaluar un
+        reporte antes de registrarlo con `create_incident`.
 
         Args:
             incident_id: identificador del incidente (obligatorio, no vacío, máx. 100
@@ -81,14 +92,18 @@ def build_server(
             dict con `incident_id`, `severity` (P0-P3), `component`, `rationale`,
             `recommended_team` (Backend-Core, Platform-SRE, Data-DBA o Security-IAM),
             `duplicate_group_key` (`<component>:<symptom_category>`), `symptom_category`,
-            `impact_scope` y `consistency_ratio`.
+            `impact_scope`, `consistency_ratio`, `strategy` (`langgraph_agent` si lo
+            resolvió el agente, `heuristic_fallback` si degradó a las reglas tras intentar
+            o configurar el agente, `heuristic` si no hay agente cableado) y
+            `similar_incident_ids` (lista de hasta 3 IDs del historial usados como
+            referencia; vacía si no hubo similares o la búsqueda falló).
 
         Errors:
             `{"error": ..., "code": 400}` si `incident_id` o `raw_text` están vacíos o
             exceden el máximo permitido.
         """
         try:
-            return asdict(service.triage_incident(incident_id, raw_text))
+            return _triage_to_dict(service.triage_incident(incident_id, raw_text))
         except ValidationError as exc:
             return _error(exc, 400)
 
@@ -101,8 +116,10 @@ def build_server(
     ) -> dict:
         """Registra un incidente nuevo en estado OPEN, clasificado automáticamente.
 
-        Funcionamiento y efectos: ejecuta el triaje sobre `raw_text` para fijar componente,
-        severidad y categoría de síntoma, y PERSISTE el incidente en la base de datos
+        Funcionamiento y efectos: ejecuta el mismo triaje que `triage_incident` sobre `raw_text`
+        (agente con memoria semántica de incidentes abiertos y resueltos, con respaldo
+        determinista automático ante errores) para fijar componente, severidad y categoría
+        de síntoma, y PERSISTE el incidente en la base de datos
         configurada (`DATABASE_URL`). Es la única herramienta que modifica estado. No
         sobrescribe incidentes existentes. Úsala cuando el usuario pida registrar o abrir un
         incidente, no para simplemente evaluarlo (para eso usa `triage_incident`).
@@ -119,7 +136,9 @@ def build_server(
         Returns:
             dict con `incident` (`incident_id`, `title`, `component`, `severity`, `status`,
             `created_at`, `resolved_at`, `symptom_category`) y `triage` (mismo contenido que
-            la salida de `triage_incident`).
+            la salida de `triage_incident`, incluidos `strategy` y `similar_incident_ids`) y
+            `triage_strategy` (copia de `triage.strategy`: `langgraph_agent`,
+            `heuristic_fallback` o `heuristic`).
 
         Errors:
             `{"error": ..., "code": 400}` si `title`, `incident_id` o `raw_text` están
@@ -139,7 +158,11 @@ def build_server(
             return _error(exc, 400)
         except Exception as exc:  # fallo del repositorio (conexión, E/S)
             return _error(exc, 503)
-        return {"incident": _incident_to_dict(created.incident), "triage": asdict(created.triage)}
+        return {
+            "incident": _incident_to_dict(created.incident),
+            "triage": _triage_to_dict(created.triage),
+            "triage_strategy": created.triage.strategy,
+        }
 
     @mcp.tool()
     def get_active_incidents_summary(

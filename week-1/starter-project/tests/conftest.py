@@ -18,6 +18,16 @@ ACCOUNT_BLOCKED_TODAY_RAW_TEXT = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _aislar_entorno_del_proveedor_de_modelos(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Evita que `create_incident_service()` construya el agente real por una clave del entorno.
+
+    Las pruebas que necesitan una clave la fijan explícitamente en su propio alcance (spec 005).
+    """
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+
+
 @pytest.fixture
 def api_client() -> TestClient:
     return TestClient(create_app())

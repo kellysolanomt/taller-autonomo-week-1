@@ -1,6 +1,6 @@
 # ADR-006: Agente de triaje LangGraph detrás de un puerto, con motor determinista como fallback
 
-- **Estado**: Propuesto
+- **Estado**: Aceptado
 - **Fecha**: 2026-12-01
 - **Autor(es)**: Equipo IncidentOps
 - **Reemplaza a**: `docs/constitution.md` (Artículo 1) y `ADR-003` (parcial) — sustituye únicamente la restricción de "motor de triaje exclusivamente determinista por reglas"; el motor determinista se conserva como línea base y mecanismo de fallback tras un puerto. Las fronteras hexagonales y la paridad entre adaptadores de ADR-003 permanecen vigentes y no se modifican.
@@ -64,16 +64,22 @@ Restricciones vigentes que la solución debe respetar:
 Se adopta la **Opción B**: la clasificación de triaje pasa a ser un puerto de salida de la capa
 de aplicación (`TriageClassifierPort`), con dos implementaciones intercambiables:
 
-1. **Baseline determinista en el dominio**: `RuleBasedTriageClassifier` encapsula las reglas
-   actuales, sin dependencias externas. Deja de ser el único motor y pasa a ser la línea base y
-   el fallback automático cuando el agente no está disponible, falla o no hay cuota.
+1. **Baseline determinista**: las reglas siguen en el dominio (`classify_incident_report`, sin
+   dependencias externas). `RuleBasedTriageClassifier`, un adaptador de salida en
+   `src/adapters/outbound/langgraph_triage_agent.py`, las adapta al puerto. Deja de ser el único
+   motor y pasa a ser la línea base y el fallback automático cuando el agente no está
+   disponible, falla o no hay cuota.
 2. **Agente en un adaptador de salida**: `LangGraphTriageAgent` implementa el puerto,
    consulta incidentes similares mediante el `IncidentSemanticSearchPort` ya existente y
    clasifica severidad, componente, equipo y clave de correlación con ese historial como
    referencia.
-3. **Un único punto de orquestación**: el caso de uso compartido de la capa de aplicación
-   decide el uso del agente y del respaldo, de modo que REST, CLI y MCP heredan el mismo
-   comportamiento sin lógica propia.
+3. **Un único punto de orquestación, con respaldo en dos capas**: el grafo del agente degrada a
+   las reglas mediante aristas condicionales (clave ausente, error o tiempo agotado del
+   proveedor, salida fuera de los valores válidos). Además, el caso de uso compartido
+   (`IncidentService`) contiene cualquier fallo restante de un clasificador y recurre a
+   `classify_incident_report` con `strategy="heuristic_fallback"`, de modo que REST, CLI y MCP
+   heredan el mismo comportamiento sin lógica propia. El resultado expone `strategy` y
+   `similar_incident_ids`.
 4. **Selección por cableado**: la fábrica de adaptadores de salida resuelve qué implementaciones
    se inyectan, manteniendo al dominio y a la aplicación ajenos al proveedor de modelos.
 
@@ -92,10 +98,11 @@ graph TB
     end
 
     subgraph Dominio["Dominio (puro)"]
-        RULES["RuleBasedTriageClassifier\n(baseline y fallback)"]
+        RULES["classify_incident_report\n(baseline determinista)"]
     end
 
     subgraph Salida["Adaptadores de salida"]
+        RULE_ADAPTER["RuleBasedTriageClassifier\n(adapta las reglas al puerto)"]
         AGENT["LangGraphTriageAgent"]
         SEARCH_ADAPTER["Adaptador de búsqueda semántica"]
         LLM["Proveedor de modelos"]
@@ -105,8 +112,11 @@ graph TB
     CLI --> SERVICE
     MCP --> SERVICE
     SERVICE --> TRIAGE_PORT
-    RULES -. "implementa" .-> TRIAGE_PORT
+    RULE_ADAPTER -. "implementa" .-> TRIAGE_PORT
+    RULE_ADAPTER --> RULES
+    SERVICE -. "respaldo ante fallo" .-> RULES
     AGENT -. "implementa" .-> TRIAGE_PORT
+    AGENT -. "fallback" .-> RULE_ADAPTER
     AGENT --> SEARCH_PORT
     SEARCH_ADAPTER -. "implementa" .-> SEARCH_PORT
     AGENT --> LLM
