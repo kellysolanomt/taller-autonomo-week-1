@@ -5,6 +5,7 @@ aplicación nunca conocen qué motor concreto hay detrás de `IncidentRepository
 """
 
 import os
+import sys
 from typing import Optional
 
 from src.adapters.outbound.langgraph_triage_agent import (
@@ -13,7 +14,12 @@ from src.adapters.outbound.langgraph_triage_agent import (
 )
 from src.adapters.outbound.postgres_repository import PostgresIncidentRepository
 from src.adapters.outbound.sqlite_repository import SQLiteIncidentRepository
-from src.application.ports import IncidentRepositoryPort, TriageClassifierPort
+from src.adapters.outbound.pgvector_semantic_store import PgVectorIncidentSemanticStore
+from src.application.ports import (
+    IncidentRepositoryPort,
+    IncidentSemanticSearchPort,
+    TriageClassifierPort,
+)
 from src.application.services import IncidentService
 
 _SQLITE_SCHEME = "sqlite:///"
@@ -61,10 +67,31 @@ def create_incident_service(database_url: Optional[str] = None) -> IncidentServi
         else os.environ.get("DATABASE_URL", _DEFAULT_DATABASE_URL)
     )
     repository = create_repository(resolved_url)
-    return IncidentService(repository, triage_classifier=create_triage_classifier(resolved_url))
+    semantic_search = create_semantic_search(resolved_url)
+    return IncidentService(
+        repository,
+        triage_classifier=create_triage_classifier(resolved_url, semantic_search),
+        semantic_index=semantic_search,
+    )
 
 
-def create_triage_classifier(database_url: str) -> TriageClassifierPort:
+def create_semantic_search(database_url: str) -> Optional[PgVectorIncidentSemanticStore]:
+    """Construye la memoria semántica (pgvector): solo con `postgresql://` y `GEMINI_API_KEY`.
+
+    Si no aplica devuelve `None`; si falla al construirse, avisa por `stderr` (no en silencio).
+    """
+    if not database_url.startswith(_POSTGRESQL_SCHEME) or not os.environ.get("GEMINI_API_KEY"):
+        return None
+    try:
+        return PgVectorIncidentSemanticStore(dsn=database_url)
+    except Exception as exc:  # noqa: BLE001 - sin historial el agente sigue clasificando
+        print(f"[incidentops] memoria semántica no disponible: {exc}", file=sys.stderr)
+        return None
+
+
+def create_triage_classifier(
+    database_url: str, semantic_search: Optional[IncidentSemanticSearchPort] = None
+) -> TriageClassifierPort:
     """Resuelve el clasificador de triaje (ADR-006): agente con `GEMINI_API_KEY`, si no reglas.
 
     Con clave: `LangGraphTriageAgent` con `RuleBasedTriageClassifier("heuristic_fallback")` como
@@ -76,12 +103,4 @@ def create_triage_classifier(database_url: str) -> TriageClassifierPort:
     if not os.environ.get("GEMINI_API_KEY"):
         return fallback
 
-    semantic_search = None
-    if database_url.startswith(_POSTGRESQL_SCHEME):
-        try:
-            from src.adapters.outbound.pgvector_semantic_store import PgVectorIncidentSemanticStore
-
-            semantic_search = PgVectorIncidentSemanticStore(dsn=database_url)
-        except Exception:  # noqa: BLE001 - sin historial el agente sigue clasificando
-            semantic_search = None
     return LangGraphTriageAgent(semantic_search=semantic_search, fallback=fallback)

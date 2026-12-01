@@ -7,11 +7,16 @@ y el calculador de SLA (`src.domain.sla_calculator`), sin reimplementar ninguna 
 de negocio: el repositorio solo persiste, el dominio solo calcula.
 """
 
+import sys
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Optional, get_args
 
-from src.application.ports import IncidentRepositoryPort, TriageClassifierPort
+from src.application.ports import (
+    IncidentRepositoryPort,
+    IncidentSemanticSearchPort,
+    TriageClassifierPort,
+)
 from src.domain.models import (
     Incident,
     IncidentStatus,
@@ -72,9 +77,16 @@ class IncidentService:
         self,
         repository: IncidentRepositoryPort,
         triage_classifier: Optional[TriageClassifierPort] = None,
+        semantic_index: Optional[IncidentSemanticSearchPort] = None,
     ) -> None:
         self._repository = repository
         self._triage_classifier = triage_classifier
+        self._semantic_index = semantic_index
+
+    @property
+    def semantic_index(self) -> Optional[IncidentSemanticSearchPort]:
+        """Memoria semántica inyectada (los adaptadores reutilizan la misma instancia)."""
+        return self._semantic_index
 
     def check_health(self) -> bool:
         """Verifica la conectividad real con el repositorio inyectado (H004).
@@ -201,7 +213,22 @@ class IncidentService:
             symptom_category=triage.symptom_category,
         )
         self._repository.save_incident(incident)
+        self._index_semantically(incident, raw_text)
         return CreatedIncident(incident=incident, triage=triage)
+
+    def _index_semantically(self, incident: Incident, raw_text: str) -> None:
+        """Indexa el incidente en la memoria semántica; un fallo avisa por stderr sin romper el registro."""
+        if self._semantic_index is None:
+            return
+        try:
+            self._semantic_index.index_incident(
+                incident.incident_id, incident.title, raw_text, incident.component, incident.status
+            )
+        except Exception as exc:  # noqa: BLE001 - el registro ya está persistido
+            print(
+                f"[incidentops] no se pudo indexar {incident.incident_id} en la memoria semántica: {exc}",
+                file=sys.stderr,
+            )
 
     def evaluate_incident_sla(self, incident_id: str, reference_time: datetime) -> SLAEvaluation:
         """Evalúa el SLA de un incidente persistido delegando en el dominio.

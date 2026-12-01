@@ -427,3 +427,48 @@ def test_fabrica_sin_clave_usa_respaldo(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "clave-ficticia")
     service = create_incident_service("sqlite:///:memory:")
     assert isinstance(service._triage_classifier, LangGraphTriageAgent)
+
+
+class _IndiceFalso:
+    """Doble de `IncidentSemanticSearchPort` que registra las indexaciones (o falla a propósito)."""
+
+    def __init__(self, falla: bool = False) -> None:
+        self.indexados: list[tuple] = []
+        self._falla = falla
+
+    def index_incident(self, incident_id, title, raw_text, component, status) -> None:
+        if self._falla:
+            raise RuntimeError("pgvector caído")
+        self.indexados.append((incident_id, title, raw_text, component, status))
+
+    def search_similar(self, *args, **kwargs):
+        return []
+
+
+def test_create_incident_indexa_en_memoria_semantica():
+    """Registrar un incidente lo indexa para que el agente lo recupere como histórico."""
+    from datetime import datetime
+
+    indice = _IndiceFalso()
+    service = IncidentService(
+        SQLiteIncidentRepository(db_path=":memory:"), semantic_index=indice
+    )
+
+    service.create_incident("INC-1", "Pagos caídos", PARAPHRASED_TEXT, datetime(2026, 3, 2, 9, 0))
+
+    assert [i[0] for i in indice.indexados] == ["INC-1"]
+    assert indice.indexados[0][4] == "OPEN"
+
+
+def test_create_incident_no_falla_si_indexar_falla(capsys):
+    """Un fallo del índice no rompe el registro y se avisa por stderr (nunca por stdout)."""
+    from datetime import datetime
+
+    repo = SQLiteIncidentRepository(db_path=":memory:")
+    service = IncidentService(repo, semantic_index=_IndiceFalso(falla=True))
+
+    service.create_incident("INC-1", "Pagos caídos", PARAPHRASED_TEXT, datetime(2026, 3, 2, 9, 0))
+
+    captured = capsys.readouterr()
+    assert repo.get_incident("INC-1") is not None
+    assert "INC-1" in captured.err and captured.out == ""

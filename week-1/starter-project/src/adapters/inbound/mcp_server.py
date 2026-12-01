@@ -331,4 +331,5 @@ def build_server(
 
 
 if __name__ == "__main__":
-    build_server(create_incident_service()).run()
+    _service = create_incident_service()
+    build_server(_service, semantic_search=_service.semantic_index).run()
