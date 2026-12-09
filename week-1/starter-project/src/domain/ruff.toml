@@ -13,5 +13,6 @@ ban-relative-imports = "parents"
 "langchain_core" = { msg = "El dominio no puede depender de langchain_core (Constitución, Artículo 2.1 / Principio II)." }
 "langchain_google_genai" = { msg = "El dominio no puede depender de langchain_google_genai (Constitución, Artículo 2.1 / Principio II)." }
 "pgvector" = { msg = "El dominio no puede depender de pgvector (Constitución, Artículo 2.1 / Principio II)." }
+"mlflow" = { msg = "El dominio no puede depender de mlflow; el código de evaluación vive fuera de las capas de negocio (Constitución, Artículo 2.1 / Principio II)." }
 "src.adapters" ={ msg = "El dominio no conoce los adaptadores (Constitución, Artículo 2.1 / Principio II)." }
 "src.application" = { msg = "El dominio no conoce la capa de aplicación (Constitución, Artículo 2.1 / Principio II)." }

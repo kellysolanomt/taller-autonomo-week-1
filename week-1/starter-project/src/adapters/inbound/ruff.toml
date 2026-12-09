@@ -10,6 +10,7 @@ ban-relative-imports = "parents"
 "langchain_core" = { msg = "Los adaptadores de entrada no acceden a langchain_core directamente; usar src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
 "langchain_google_genai" = { msg = "Los adaptadores de entrada no acceden a langchain_google_genai directamente; usar src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
 "pgvector" = { msg = "Los adaptadores de entrada no acceden a pgvector directamente; usar src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
+"mlflow" = { msg = "Los adaptadores de entrada no pueden depender de mlflow; el código de evaluación no se filtra a la API/CLI/MCP (Constitución, Artículo 2.3 / Principio II)." }
 "src.adapters.outbound.pgvector_semantic_store" = { msg = "No importar el adaptador concreto; resolver vía src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
 "src.adapters.outbound.langgraph_duplicate_detector" = { msg = "No importar el adaptador concreto; resolver vía src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
 "src.adapters.outbound.langgraph_triage_agent" = { msg = "No importar el adaptador concreto; resolver vía src.adapters.outbound.factory (Constitución, Artículo 2.3 / Principio II)." }
