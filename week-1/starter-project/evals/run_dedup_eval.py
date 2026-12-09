@@ -24,7 +24,11 @@ from evals.scorers import (
     duplicate_decision_exact,
     short_circuit_strategy,
 )
-from evals.scorers.dedup_scorers import DEFAULT_JUDGE_MODEL
+from evals.scorers.dedup_scorers import (
+    DEFAULT_JUDGE_MODEL,
+    EXPECTED_AGENT,
+    STRATEGY_LLM_VERIFIED,
+)
 from evals.seed_corpus import (
     UnsafeEvalDatabaseError,
     prepare_eval_environment,
@@ -55,11 +59,22 @@ def load_dedup_dataset(path: Path = DATASET_PATH) -> list[dict]:
     with open(path, encoding="utf-8") as fixture:
         records = json.load(fixture)
     for index, record in enumerate(records):
-        missing = [k for k in _INPUT_KEYS if k not in record.get("inputs", {})]
+        inputs = record.get("inputs", {})
+        problems = []
+        missing = [k for k in _INPUT_KEYS if k not in inputs]
         missing += [k for k in _EXPECTATION_KEYS if k not in record.get("expectations", {})]
         if missing:
-            raise ValueError(f"Caso #{index} de {path.name} incompleto: faltan {', '.join(missing)}")
-    return [{"inputs": r["inputs"], "expectations": r["expectations"]} for r in records]
+            problems.append(f"faltan {', '.join(missing)}")
+        # `predict_fn(**inputs)` solo acepta las 4 llaves: una extra lanzaría TypeError.
+        extra = sorted(set(inputs) - set(_INPUT_KEYS))
+        if extra:
+            problems.append(f"sobran en inputs {', '.join(extra)}")
+        if problems:
+            raise ValueError(f"Caso #{index} de {path.name} inválido: {'; '.join(problems)}")
+    return [
+        {"inputs": {k: r["inputs"][k] for k in _INPUT_KEYS}, "expectations": r["expectations"]}
+        for r in records
+    ]
 
 
 def make_predict_fn(detector: DuplicateDetectorPort) -> Callable[..., dict]:
@@ -130,8 +145,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     mlflow.set_experiment(EXPERIMENT_NAME)
 
     try:
-        seeded = prepare_eval_environment()
         eval_dsn = resolve_eval_database_url()
+        seeded = prepare_eval_environment()
         repository = create_repository(eval_dsn)
     except UnsafeEvalDatabaseError as exc:
         print(f"EVAL_DATABASE_URL insegura: {exc}", file=sys.stderr)
@@ -178,6 +193,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 "detector": "LangGraphDuplicateDetector",
                 "gemini_model": os.environ.get("GEMINI_MODEL") or _DEFAULT_LLM_MODEL,
                 "min_similarity": _MIN_SIMILARITY,
+                "expected_strategy_alias": f"{EXPECTED_AGENT}->{STRATEGY_LLM_VERIFIED}",
             },
             data,
             scorers,
