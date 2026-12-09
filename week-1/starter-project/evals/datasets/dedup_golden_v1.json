@@ -1,0 +1,100 @@
+[
+  {
+    "inputs": {
+      "incident_id": "INC-1006",
+      "title": "Pasarela de cobros con tarjeta caída con error 502",
+      "raw_text": "Otra vez cayó la pasarela de cobros con tarjeta, a nuestros clientes les sale error 502 al intentar pagar el carrito de compras.",
+      "duplicate_group_key": "payments-gateway:outage"
+    },
+    "expectations": {
+      "is_duplicate": true,
+      "duplicate_of": ["INC-1001"],
+      "expected_agent_strategy": "llm_verified",
+      "rationale_notes": "Duplicado real: mismo HTTP 502 en todos los cobros con tarjeta del gateway de pagos (INC-1001)."
+    }
+  },
+  {
+    "inputs": {
+      "incident_id": "INC-1008",
+      "title": "Listado de planes e historial lento con más de 10k registros",
+      "raw_text": "El listado de planes e historial tarda más de 3 segundos en responder cada vez que abrimos la pestaña de clientes corporativos con más de 10,000 registros.",
+      "duplicate_group_key": "reporting-api:latency"
+    },
+    "expectations": {
+      "is_duplicate": true,
+      "duplicate_of": ["INC-1003"],
+      "expected_agent_strategy": "llm_verified",
+      "rationale_notes": "Duplicado real de INC-1003 (consulta histórica lenta con más de 10k registros). INC-1009 comparte la clave reporting-api:latency pero es la exportación mensual a Excel: falso positivo."
+    }
+  },
+  {
+    "inputs": {
+      "incident_id": "INC-2001",
+      "title": "Pool de conexiones de Postgres agotado en facturación",
+      "raw_text": "El servicio de facturación no obtiene conexiones del pool: el PostgreSQL primario está casi al límite de conexiones y las consultas terminan en timeout de forma intermitente.",
+      "duplicate_group_key": "database-cluster:capacity"
+    },
+    "expectations": {
+      "is_duplicate": true,
+      "duplicate_of": ["INC-1005"],
+      "expected_agent_strategy": "llm_verified",
+      "rationale_notes": "Paráfrasis de INC-1005: saturación de conexiones del primario de PostgreSQL con timeouts en facturación."
+    }
+  },
+  {
+    "inputs": {
+      "incident_id": "INC-2002",
+      "title": "No llega el código MFA por SMS al iniciar sesión",
+      "raw_text": "Varios usuarios reportan que el código de verificación MFA por SMS nunca llega, así que no pueden completar el inicio de sesión. La cuenta no aparece bloqueada.",
+      "duplicate_group_key": "auth-identity:mfa_delivery"
+    },
+    "expectations": {
+      "is_duplicate": false,
+      "duplicate_of": [],
+      "expected_agent_strategy": "llm_verified",
+      "rationale_notes": "Mismo componente (auth-identity) que INC-1002 e INC-1007, pero síntoma y causa distintos: entrega de SMS, no bloqueo de cuenta ni exposición de datos."
+    }
+  },
+  {
+    "inputs": {
+      "incident_id": "INC-2003",
+      "title": "Certificado TLS de producción expirado",
+      "raw_text": "El certificado TLS del dominio de producción expiró esta madrugada y los navegadores muestran error de conexión no segura a todos los clientes.",
+      "duplicate_group_key": "infra-certificates:cert_expiry"
+    },
+    "expectations": {
+      "is_duplicate": false,
+      "duplicate_of": [],
+      "expected_agent_strategy": "llm_verified",
+      "rationale_notes": "Falso positivo por clave: INC-1010 es el certificado de staging que vence en 14 días; este es otro certificado (producción) ya expirado."
+    }
+  },
+  {
+    "inputs": {
+      "incident_id": "INC-2004",
+      "title": "Facturas de otra empresa visibles cambiando company_id",
+      "raw_text": "Un cliente nos avisó que si modifica el company_id en la URL del PDF de reportes puede descargar facturas de otra organización.",
+      "duplicate_group_key": "reporting-api:access_control"
+    },
+    "expectations": {
+      "is_duplicate": true,
+      "duplicate_of": ["INC-1007"],
+      "expected_agent_strategy": "llm_verified",
+      "rationale_notes": "Duplicado real de INC-1007 (exposición de facturas vía company_id) aunque la clave de grupo reportada es distinta: la heurística por clave no lo detecta."
+    }
+  },
+  {
+    "inputs": {
+      "incident_id": "INC-2005",
+      "title": "App iOS se cierra al escanear códigos QR",
+      "raw_text": "La aplicación móvil en iOS 19 se cierra inmediatamente al abrir la cámara para escanear el código QR de una entrega.",
+      "duplicate_group_key": "mobile-app:crash"
+    },
+    "expectations": {
+      "is_duplicate": false,
+      "duplicate_of": [],
+      "expected_agent_strategy": "semantic_short_circuit",
+      "rationale_notes": "Incidente sin relación con el corpus: no debería haber candidatos semánticos sobre el umbral."
+    }
+  }
+]

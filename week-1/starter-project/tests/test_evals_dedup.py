@@ -95,7 +95,7 @@ def test_juez_por_defecto_es_gemini_2_5_flash(monkeypatch):
 
 def test_golden_set_es_coherente_con_el_corpus_canonico():
     data = load_dedup_dataset()
-    assert len(data) == 7
+    assert len(data) == 8
     query_ids = {case["inputs"]["incident_id"] for case in data}
     assert {"INC-1006", "INC-1008"} <= query_ids
     assert not query_ids & set(CANONICAL_INCIDENT_IDS)

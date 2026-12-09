@@ -1,5 +1,7 @@
 [
   {
+    "case_id": "DEDUP-01",
+    "category": "duplicado_lexico",
     "inputs": {
       "incident_id": "INC-1006",
       "title": "Pasarela de cobros con tarjeta caída con error 502",
@@ -9,11 +11,29 @@
     "expectations": {
       "is_duplicate": true,
       "duplicate_of": ["INC-1001"],
-      "expected_agent_strategy": "llm_verified",
-      "rationale_notes": "Duplicado real: mismo HTTP 502 en todos los cobros con tarjeta del gateway de pagos (INC-1001)."
+      "expected_agent_strategy": "langgraph_semantic_agent",
+      "notes": "Semana 1 (data/sample_incidents.json). Duplicado real de INC-1001: comparte el vocabulario clave (cobros con tarjeta, error 502, pasarela/gateway de pagos) y la misma clave de grupo."
     }
   },
   {
+    "case_id": "DEDUP-02",
+    "category": "duplicado_lexico",
+    "inputs": {
+      "incident_id": "INC-3101",
+      "title": "Gateway de pagos responde HTTP 502 Bad Gateway en cobros con tarjeta",
+      "raw_text": "El gateway de pagos sigue devolviendo HTTP 502 Bad Gateway en las transacciones con tarjeta de crédito. Ningún comercio puede cobrar desde hace unos minutos.",
+      "duplicate_group_key": "payments-gateway:outage"
+    },
+    "expectations": {
+      "is_duplicate": true,
+      "duplicate_of": ["INC-1001"],
+      "expected_agent_strategy": "langgraph_semantic_agent",
+      "notes": "Práctica Guiada Semana 3. Reformulación casi literal de INC-1001 (mismo gateway, mismo HTTP 502 Bad Gateway, mismos cobros con tarjeta de crédito): duplicado léxico evidente."
+    }
+  },
+  {
+    "case_id": "DEDUP-03",
+    "category": "duplicado_parafraseado",
     "inputs": {
       "incident_id": "INC-1008",
       "title": "Listado de planes e historial lento con más de 10k registros",
@@ -23,78 +43,88 @@
     "expectations": {
       "is_duplicate": true,
       "duplicate_of": ["INC-1003"],
-      "expected_agent_strategy": "llm_verified",
-      "rationale_notes": "Duplicado real de INC-1003 (consulta histórica lenta con más de 10k registros). INC-1009 comparte la clave reporting-api:latency pero es la exportación mensual a Excel: falso positivo."
+      "expected_agent_strategy": "langgraph_semantic_agent",
+      "notes": "Semana 1 (data/sample_incidents.json). Paráfrasis de INC-1003: consulta histórica lenta (3-4.5 s) para clientes con más de 10k registros, sin error. INC-1009 comparte la clave reporting-api:latency pero es la exportación mensual a Excel: falso positivo que el agente debe descartar."
     }
   },
   {
+    "case_id": "DEDUP-04",
+    "category": "duplicado_parafraseado",
     "inputs": {
-      "incident_id": "INC-2001",
-      "title": "Pool de conexiones de Postgres agotado en facturación",
-      "raw_text": "El servicio de facturación no obtiene conexiones del pool: el PostgreSQL primario está casi al límite de conexiones y las consultas terminan en timeout de forma intermitente.",
+      "incident_id": "INC-3202",
+      "title": "Clientes no pueden completar compras: procesador de tarjetas sin respuesta",
+      "raw_text": "Desde la mañana ninguna compra se puede finalizar: al confirmar el pago, el servicio que procesa las tarjetas responde con un fallo del servidor intermedio y la orden queda sin cobrar. Afecta a todos los comercios.",
+      "duplicate_group_key": "payments-gateway:outage"
+    },
+    "expectations": {
+      "is_duplicate": true,
+      "duplicate_of": ["INC-1001"],
+      "expected_agent_strategy": "langgraph_semantic_agent",
+      "notes": "Práctica Guiada Semana 3. Misma caída total de INC-1001 descrita sin las palabras '502', 'gateway' ni 'Bad Gateway' ('fallo del servidor intermedio' = 502): solo una comparación semántica lo detecta."
+    }
+  },
+  {
+    "case_id": "DEDUP-05",
+    "category": "trampa_falso_positivo",
+    "inputs": {
+      "incident_id": "INC-3203",
+      "title": "Usuarios expulsados al pagar: sesiones JWT perdidas por OOM en Redis",
+      "raw_text": "Al llegar al checkout de pagos los usuarios son enviados de vuelta al login. El nodo Redis que guarda las sesiones JWT alcanzó su límite de memoria (OOM) y está desalojando claves; el gateway de pagos responde normalmente cuando la sesión es válida.",
+      "duplicate_group_key": "payments-gateway:outage"
+    },
+    "expectations": {
+      "is_duplicate": false,
+      "duplicate_of": [],
+      "expected_agent_strategy": "langgraph_semantic_agent",
+      "notes": "Práctica Guiada Semana 3. Trampa: menciona pagos y checkout y el reportante lo etiquetó con la misma clave que INC-1001, pero la causa es OOM de Redis que desaloja sesiones JWT; el gateway de pagos funciona. No es duplicado de INC-1001."
+    }
+  },
+  {
+    "case_id": "DEDUP-06",
+    "category": "trampa_falso_positivo",
+    "inputs": {
+      "incident_id": "INC-4101",
+      "title": "Falla el respaldo nocturno pg_dump por disco de backups lleno",
+      "raw_text": "El job nocturno de pg_dump del PostgreSQL primario terminó con 'No space left on device': el volumen de backups llegó al 100% de capacidad. La base sigue atendiendo consultas con normalidad y no hay timeouts.",
       "duplicate_group_key": "database-cluster:capacity"
     },
     "expectations": {
-      "is_duplicate": true,
-      "duplicate_of": ["INC-1005"],
-      "expected_agent_strategy": "llm_verified",
-      "rationale_notes": "Paráfrasis de INC-1005: saturación de conexiones del primario de PostgreSQL con timeouts en facturación."
-    }
-  },
-  {
-    "inputs": {
-      "incident_id": "INC-2002",
-      "title": "No llega el código MFA por SMS al iniciar sesión",
-      "raw_text": "Varios usuarios reportan que el código de verificación MFA por SMS nunca llega, así que no pueden completar el inicio de sesión. La cuenta no aparece bloqueada.",
-      "duplicate_group_key": "auth-identity:mfa_delivery"
-    },
-    "expectations": {
       "is_duplicate": false,
       "duplicate_of": [],
-      "expected_agent_strategy": "llm_verified",
-      "rationale_notes": "Mismo componente (auth-identity) que INC-1002 e INC-1007, pero síntoma y causa distintos: entrega de SMS, no bloqueo de cuenta ni exposición de datos."
+      "expected_agent_strategy": "langgraph_semantic_agent",
+      "notes": "Caso nuevo. Trampa: mismo componente, mismo PostgreSQL primario y misma clave database-cluster:capacity que INC-1005, pero aquí se agota el disco de backups, no el pool de conexiones (94% de conexiones y timeouts en facturación). No es duplicado."
     }
   },
   {
+    "case_id": "DEDUP-07",
+    "category": "incidente_unico",
     "inputs": {
-      "incident_id": "INC-2003",
-      "title": "Certificado TLS de producción expirado",
-      "raw_text": "El certificado TLS del dominio de producción expiró esta madrugada y los navegadores muestran error de conexión no segura a todos los clientes.",
-      "duplicate_group_key": "infra-certificates:cert_expiry"
-    },
-    "expectations": {
-      "is_duplicate": false,
-      "duplicate_of": [],
-      "expected_agent_strategy": "llm_verified",
-      "rationale_notes": "Falso positivo por clave: INC-1010 es el certificado de staging que vence en 14 días; este es otro certificado (producción) ya expirado."
-    }
-  },
-  {
-    "inputs": {
-      "incident_id": "INC-2004",
-      "title": "Facturas de otra empresa visibles cambiando company_id",
-      "raw_text": "Un cliente nos avisó que si modifica el company_id en la URL del PDF de reportes puede descargar facturas de otra organización.",
-      "duplicate_group_key": "reporting-api:access_control"
-    },
-    "expectations": {
-      "is_duplicate": true,
-      "duplicate_of": ["INC-1007"],
-      "expected_agent_strategy": "llm_verified",
-      "rationale_notes": "Duplicado real de INC-1007 (exposición de facturas vía company_id) aunque la clave de grupo reportada es distinta: la heurística por clave no lo detecta."
-    }
-  },
-  {
-    "inputs": {
-      "incident_id": "INC-2005",
-      "title": "App iOS se cierra al escanear códigos QR",
-      "raw_text": "La aplicación móvil en iOS 19 se cierra inmediatamente al abrir la cámara para escanear el código QR de una entrega.",
-      "duplicate_group_key": "mobile-app:crash"
+      "incident_id": "INC-4102",
+      "title": "Webhooks hacia Slack rechazados por firma HMAC-SHA256 inválida",
+      "raw_text": "Las notificaciones salientes por webhook hacia Slack fallan desde el último despliegue: Slack rechaza cada envío porque la firma HMAC-SHA256 no coincide con el secreto configurado.",
+      "duplicate_group_key": "integrations-webhooks:signature_failure"
     },
     "expectations": {
       "is_duplicate": false,
       "duplicate_of": [],
       "expected_agent_strategy": "semantic_short_circuit",
-      "rationale_notes": "Incidente sin relación con el corpus: no debería haber candidatos semánticos sobre el umbral."
+      "notes": "Caso nuevo. Sin relación con ningún incidente del corpus canónico: ningún candidato semántico debería superar el umbral y el agente debe cortocircuitar sin llamar al LLM."
+    }
+  },
+  {
+    "case_id": "DEDUP-08",
+    "category": "incidente_unico",
+    "inputs": {
+      "incident_id": "INC-4103",
+      "title": "Cronjobs de inventario se ejecutan con desfase horario UTC",
+      "raw_text": "Los cronjobs de conciliación de inventario corren 5 horas antes de lo programado: el scheduler interpreta la expresión cron en UTC en lugar de la hora local de Bogotá.",
+      "duplicate_group_key": "inventory-jobs:schedule_drift"
+    },
+    "expectations": {
+      "is_duplicate": false,
+      "duplicate_of": [],
+      "expected_agent_strategy": "semantic_short_circuit",
+      "notes": "Caso nuevo. Sin relación con ningún incidente del corpus canónico: ningún candidato semántico debería superar el umbral y el agente debe cortocircuitar sin llamar al LLM."
     }
   }
 ]

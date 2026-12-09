@@ -3,7 +3,7 @@
 `outputs` es `dataclasses.asdict(DuplicateDetectionResult)` (`is_duplicate`, `duplicate_of`,
 `strategy`, `rationale`, `candidate_ids`); `expectations` sale de
 `evals/datasets/dedup_golden.json` (`is_duplicate`, `duplicate_of`,
-`expected_agent_strategy`, `rationale_notes`).
+`expected_agent_strategy`, `notes`).
 """
 
 import os
@@ -100,7 +100,7 @@ Lee el campo "rationale" de outputs y responde "yes" solo si se cumplen TODOS lo
    (misma falla o causa raíz probable) de los falsos positivos (mismo componente o misma
    clave de grupo, pero síntoma o causa distintos).
 
-Usa expectations (incluido rationale_notes) como verdad de referencia para juzgar si la
+Usa expectations (incluido notes) como verdad de referencia para juzgar si la
 distinción entre duplicados reales y falsos positivos es correcta. Si cualquier criterio
 falla, responde "no" y explica cuál.
 """
