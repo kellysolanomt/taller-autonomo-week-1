@@ -683,14 +683,27 @@ def test_predict_fn_marca_similares_fuera_del_corpus(monkeypatch):
     assert outputs["similar_incidents"][0]["raw_text"] == runner.UNKNOWN_SIMILAR_TEXT
 
 
-def test_plantilla_de_auditoria_tiene_20_etiquetas_pendientes():
+def test_auditoria_sin_calificar_queda_pendiente(tmp_path):
+    labels = [
+        {"run_name": run, "case_id": f"TRIAGE-{n:02d}", "human": None}
+        for run in (RUN_BASELINE, RUN_AGENT)
+        for n in range(1, 11)
+    ]
+    path = tmp_path / "triage_human_audit.json"
+    path.write_text(json.dumps({"audited_at": None, "runs": {}, "labels": labels}), encoding="utf-8")
+
+    audit = load_human_audit(path)
+    report = compute_judge_agreement({}, audit.labels, audit.runs)
+
+    assert len(audit.labels) == 20
+    assert report.agreement is None
+    assert len(report.pending) == 20
+
+
+def test_auditoria_versionada_es_valida():
     audit = load_human_audit()
     assert audit is not None
     assert len(audit.labels) == 20
-    assert all(label is None for label in audit.labels.values())
-    report = compute_judge_agreement({}, audit.labels, audit.runs)
-    assert report.agreement is None
-    assert len(report.pending) == 20
 
 
 def test_audit_sin_archivo_no_abre_corridas_ni_exige_credenciales(monkeypatch, tmp_path, capsys):

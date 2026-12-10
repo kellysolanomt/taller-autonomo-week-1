@@ -1,8 +1,8 @@
 {
-  "audited_at": null,
+  "audited_at": "2026-12-09",
   "runs": {
-    "triage_rules_baseline": null,
-    "triage_langgraph_agent": null
+    "triage_rules_baseline": "d9a34aafa1ac40e0bf1a8a7f85f791e0",
+    "triage_langgraph_agent": "88131fadac7a45d7b95ca574444bb116"
   },
   "labels": [
     {
@@ -58,52 +58,52 @@
     {
       "run_name": "triage_langgraph_agent",
       "case_id": "TRIAGE-01",
-      "human": null
+      "human": "yes"
     },
     {
       "run_name": "triage_langgraph_agent",
       "case_id": "TRIAGE-02",
-      "human": null
+      "human": "yes"
     },
     {
       "run_name": "triage_langgraph_agent",
       "case_id": "TRIAGE-03",
-      "human": null
+      "human": "yes"
     },
     {
       "run_name": "triage_langgraph_agent",
       "case_id": "TRIAGE-04",
-      "human": null
+      "human": "yes"
     },
     {
       "run_name": "triage_langgraph_agent",
       "case_id": "TRIAGE-05",
-      "human": null
+      "human": "yes"
     },
     {
       "run_name": "triage_langgraph_agent",
       "case_id": "TRIAGE-06",
-      "human": null
+      "human": "yes"
     },
     {
       "run_name": "triage_langgraph_agent",
       "case_id": "TRIAGE-07",
-      "human": null
+      "human": "no"
     },
     {
       "run_name": "triage_langgraph_agent",
       "case_id": "TRIAGE-08",
-      "human": null
+      "human": "yes"
     },
     {
       "run_name": "triage_langgraph_agent",
       "case_id": "TRIAGE-09",
-      "human": null
+      "human": "yes"
     },
     {
       "run_name": "triage_langgraph_agent",
       "case_id": "TRIAGE-10",
-      "human": null
+      "human": "yes"
     }
   ]
 }
