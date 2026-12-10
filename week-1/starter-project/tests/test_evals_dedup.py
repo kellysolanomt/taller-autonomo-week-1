@@ -8,6 +8,7 @@ import inspect
 import json
 import re
 
+import mlflow
 import pytest
 
 from evals.run_dedup_eval import load_dedup_dataset, make_predict_fn
@@ -117,6 +118,23 @@ def test_inputs_tienen_exactamente_las_4_llaves_de_predict_fn():
     assert params == {"incident_id", "title", "raw_text", "duplicate_group_key"}
     for case in load_dedup_dataset():
         assert set(case["inputs"]) == params
+
+
+def test_predict_fn_es_el_span_raiz_con_inputs_y_salida(tmp_path, monkeypatch):
+    # Store de tracking aislado en tmp_path: nunca el servidor ni un mlflow.db del repo.
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}")
+    mlflow.set_tracking_uri(None)
+    repository = SQLiteIncidentRepository(":memory:")
+    seed_eval_corpus(repository)
+    predict_fn = make_predict_fn(HeuristicDuplicateDetector(repository))
+    case = next(c for c in load_dedup_dataset() if c["inputs"]["incident_id"] == "INC-1006")
+    result = predict_fn(**case["inputs"])
+    mlflow.flush_trace_async_logging()
+    trace = mlflow.get_trace(mlflow.get_last_active_trace_id())
+    span = trace.data.spans[0]
+    assert span.name == "detect_open_duplicates" and span.parent_id is None
+    assert span.inputs == case["inputs"]
+    assert span.outputs == result
 
 
 def test_load_dedup_dataset_rechaza_llaves_extra(tmp_path):

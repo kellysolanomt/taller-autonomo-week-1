@@ -78,8 +78,13 @@ def load_dedup_dataset(path: Path = DATASET_PATH) -> list[dict]:
 
 
 def make_predict_fn(detector: DuplicateDetectorPort) -> Callable[..., dict]:
-    """`predict_fn` con argumentos con nombre: `mlflow.genai.evaluate` llama `predict_fn(**inputs)`."""
+    """`predict_fn` con argumentos con nombre: `mlflow.genai.evaluate` llama `predict_fn(**inputs)`.
 
+    `@mlflow.trace` la vuelve el span raíz del caso: sin él, `evaluate` adjunta las assessments
+    a la traza autologueada de Gemini, que no guarda los inputs ni la salida del detector.
+    """
+
+    @mlflow.trace(name="detect_open_duplicates")
     def predict_fn(incident_id: str, title: str, raw_text: str, duplicate_group_key: str) -> dict:
         return asdict(
             detector.detect_open_duplicates(incident_id, title, raw_text, duplicate_group_key)

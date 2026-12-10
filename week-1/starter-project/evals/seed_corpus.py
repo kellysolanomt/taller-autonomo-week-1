@@ -214,6 +214,11 @@ def load_canonical_incidents(sample_path: Path = DEFAULT_SAMPLE_PATH) -> list[Se
     return records
 
 
+def load_seed_corpus(sample_path: Path = DEFAULT_SAMPLE_PATH) -> list[SeedRecord]:
+    """Corpus a sembrar en `db-eval`: los 8 canónicos, sin `INC-1006` ni `INC-1008`."""
+    return load_canonical_incidents(sample_path)
+
+
 def seed_eval_corpus(
     repository: IncidentRepositoryPort,
     semantic_store: Optional[IncidentSemanticSearchPort] = None,
@@ -221,7 +226,7 @@ def seed_eval_corpus(
 ) -> list[str]:
     """Persiste (e indexa, si hay memoria semántica) el corpus canónico; devuelve sus IDs."""
     seeded = []
-    for record in load_canonical_incidents(sample_path):
+    for record in load_seed_corpus(sample_path):
         incident = record.incident
         repository.save_incident(incident)
         if semantic_store is not None:
