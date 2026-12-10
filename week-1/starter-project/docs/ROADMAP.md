@@ -32,3 +32,9 @@ Hoja de ruta de producto y operaciones. Los hitos se presentan en orden de evolu
 - **Objetivo:** Sustituir las reglas literales de clasificación de severidad, componente, equipo y clave de correlación por un agente inteligente que utilice el historial de incidentes similares como referencia, conservando el motor determinista como respaldo automático.
 - **Resultados esperados:** La clasificación se apoya en incidentes similares previos; si el agente no está disponible o falla, el motor determinista responde automáticamente; el comportamiento es equivalente en REST, CLI y MCP.
 - **Fuera de alcance:** Aprendizaje o reentrenamiento automático, edición manual de la clasificación, escalamiento o reasignación automática y contratos o rutas de interfaz aún no definidos.
+
+## H006 — Evaluación Sistemática de Agentes (Graders & Evals)
+
+- **Objetivo:** Disponer de una suite reproducible que compare cuantitativamente los clasificadores deterministas heredados frente a los agentes LangGraph en métricas exactas y calidad de justificación (LLM-as-a-Judge) sobre una plataforma de evaluación autohospedada en contenedores.
+- **Resultados esperados:** Un corpus canónico y un conjunto de casos de referencia versionados se evalúan de forma repetible contra una base de evaluación aislada de la operativa; cada corrida registra, por caso y en agregado, métricas exactas de decisión y estrategia junto con la calificación del juez sobre la justificación; el baseline determinista y el agente quedan comparados lado a lado en un reporte exportable; las pruebas de la suite se ejecutan sin red ni servicios externos.
+- **Fuera de alcance:** Evaluación continua en producción o sobre tráfico real, ajuste o reentrenamiento automático de modelos a partir de los resultados, umbrales de calidad que bloqueen despliegues, paneles de monitoreo permanentes y contratos o rutas de interfaz aún no definidos.
