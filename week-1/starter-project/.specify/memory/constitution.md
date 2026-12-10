@@ -1,25 +1,21 @@
 <!--
 Sync Impact Report
-Version change: 1.2.0 → 1.3.0 (MINOR)
+Version change: 1.3.0 → 1.4.0 (MINOR)
 Ratificación: sin cambios (2026-11-21). Última enmienda: 2026-12-09.
 Principios modificados:
-  - II. Arquitectura Hexagonal Estricta: el código de evaluación reside en `evals/`, fuera de
-    `src/`; `mlflow` prohibido en `src/domain/`, `src/application/` y `src/adapters/inbound/`.
-  - IV. Verificación Estática de Fronteras: Ruff `TID251` cubre la prohibición de `mlflow` en
-    esas tres capas; referencia al Principio VII.
-  - V. Calidad mediante Pruebas BDD: las pruebas del arnés de `evals/` viven en `tests/` y son
-    100 % offline (sin MLflow, sin `db-eval`, sin juez real).
-Principios añadidos:
-  - VII. Evaluación Sistemática y Aislada de Agentes (ADR-007): perfil `eval` (`db-eval` +
-    `mlflow`) sin tocar `db`; scorers deterministas + LLM-as-a-Judge vía `GEMINI_JUDGE_MODEL`;
-    auditoría periódica contra juicio humano.
-Secciones añadidas: ninguna. Secciones eliminadas: ninguna.
-Nota de trazabilidad: la solicitud citó "ADR-006"; la decisión de evaluación está registrada en
-  `docs/adr/007-evaluacion-agentes-mlflow-autohospedado.md`. ADR-006 sigue rigiendo los agentes
-  evaluados (Principio VI).
+  - II. Arquitectura Hexagonal Estricta: `evals/` puede, además de la capa de aplicación y
+    `factory.py`, instanciar directamente adaptadores de salida concretos de
+    `src/adapters/outbound/` para evaluarlos tal como están; la dependencia es unidireccional
+    (`src/` nunca importa `evals/`). Se mantiene la prohibición de `mlflow` en dominio,
+    aplicación y adaptadores de entrada.
+Principios añadidos: ninguno. Secciones añadidas: ninguna. Secciones eliminadas: ninguna.
+Motivo: hallazgo D1 (CRITICAL) de /speckit-analyze sobre `specs/006-triage-agent-evals`; la
+  línea base `heuristic_baseline` no puede obtenerse desde la fábrica sin modificar `src/`.
+  Regulariza también `evals/run_dedup_eval.py` y `evals/seed_corpus.py`, que ya instanciaban
+  adaptadores concretos.
+Bump MINOR (no PATCH): amplía materialmente lo que la regla permite; no elimina restricciones.
 Plantillas dependientes: leen la Constitución en tiempo de ejecución; no se modifican aquí.
-Deferred TODOs: ninguno. Intents diferidos (Next Actions): actualizar `AGENTS.md`; alinear los
-  mensajes de `ruff.toml` que citan "Artículo 2.x / Principio II".
+Deferred TODOs: ninguno.
 -->
 
 # IncidentOps Constitution
@@ -61,15 +57,20 @@ filtrar detalles del driver hacia el dominio o la aplicación. La
 dirección de dependencias MUST apuntar siempre hacia adentro (adaptadores → aplicación → dominio);
 el cableado concreto (composition root) y el mapeo DTO ↔ dominio ocurren en el borde, nunca en el
 núcleo. Todo código de evaluación (datasets, scorers, jueces, runners, siembra de corpus) MUST
-residir en `evals/`, fuera de `src/`, y consumir el núcleo solo como un cliente externo más
-(capa de aplicación y `src/adapters/outbound/factory.py`); `mlflow` MUST NOT importarse en
-`src/domain/`, `src/application/` ni `src/adapters/inbound/` (ADR-007).
+residir en `evals/`, fuera de `src/`, y consumir el núcleo solo como cliente externo: puede usar
+la capa de aplicación, `src/adapters/outbound/factory.py` y, cuando necesite evaluar un adaptador
+tal como está implementado, instanciar directamente adaptadores de salida concretos de
+`src/adapters/outbound/`. La dependencia MUST ser unidireccional: ningún módulo de `src/` importa
+`evals/`, y `mlflow` MUST NOT importarse en `src/domain/`, `src/application/` ni
+`src/adapters/inbound/` (ADR-007).
 
 Rationale: fijar estas fronteras es la decisión estructural más difícil de revertir del proyecto
 (ADR-003); es lo que permite sustituir el motor de persistencia en H004, añadir un adaptador MCP
 sin tocar reglas de negocio, y probar el dominio determinista sin levantar infraestructura.
 Mantener la evaluación fuera de `src/` evita que dependencias pesadas y no deterministas de
-experimentación se filtren al producto (ADR-007).
+experimentación se filtren al producto (ADR-007); permitir que `evals/` instancie adaptadores
+concretos deja medir cada motor exactamente como se despliega (p. ej. la línea base por reglas con
+una estrategia propia, que la fábrica no expone) sin modificar `src/` para servir a la evaluación.
 
 ### III. Gobernanza del Stack Tecnológico (ADR-001, ADR-004)
 El runtime MUST ser Python >= 3.10 gestionado con `uv`; todos los comandos se ejecutan desde
@@ -209,4 +210,4 @@ enmiendas verbales ni cambios de regla sin su ADR correspondiente.
 (un nuevo puerto, un nuevo adaptador) MUST justificarse contra los principios aquí fijados. Use
 `AGENTS.md` como guía operativa de desarrollo en el día a día.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-21 | **Last Amended**: 2026-12-09
+**Version**: 1.4.0 | **Ratified**: 2026-11-21 | **Last Amended**: 2026-12-09
