@@ -1,0 +1,109 @@
+{
+  "audited_at": null,
+  "runs": {
+    "triage_rules_baseline": null,
+    "triage_langgraph_agent": null
+  },
+  "labels": [
+    {
+      "run_name": "triage_rules_baseline",
+      "case_id": "TRIAGE-01",
+      "human": null
+    },
+    {
+      "run_name": "triage_rules_baseline",
+      "case_id": "TRIAGE-02",
+      "human": null
+    },
+    {
+      "run_name": "triage_rules_baseline",
+      "case_id": "TRIAGE-03",
+      "human": null
+    },
+    {
+      "run_name": "triage_rules_baseline",
+      "case_id": "TRIAGE-04",
+      "human": null
+    },
+    {
+      "run_name": "triage_rules_baseline",
+      "case_id": "TRIAGE-05",
+      "human": null
+    },
+    {
+      "run_name": "triage_rules_baseline",
+      "case_id": "TRIAGE-06",
+      "human": null
+    },
+    {
+      "run_name": "triage_rules_baseline",
+      "case_id": "TRIAGE-07",
+      "human": null
+    },
+    {
+      "run_name": "triage_rules_baseline",
+      "case_id": "TRIAGE-08",
+      "human": null
+    },
+    {
+      "run_name": "triage_rules_baseline",
+      "case_id": "TRIAGE-09",
+      "human": null
+    },
+    {
+      "run_name": "triage_rules_baseline",
+      "case_id": "TRIAGE-10",
+      "human": null
+    },
+    {
+      "run_name": "triage_langgraph_agent",
+      "case_id": "TRIAGE-01",
+      "human": null
+    },
+    {
+      "run_name": "triage_langgraph_agent",
+      "case_id": "TRIAGE-02",
+      "human": null
+    },
+    {
+      "run_name": "triage_langgraph_agent",
+      "case_id": "TRIAGE-03",
+      "human": null
+    },
+    {
+      "run_name": "triage_langgraph_agent",
+      "case_id": "TRIAGE-04",
+      "human": null
+    },
+    {
+      "run_name": "triage_langgraph_agent",
+      "case_id": "TRIAGE-05",
+      "human": null
+    },
+    {
+      "run_name": "triage_langgraph_agent",
+      "case_id": "TRIAGE-06",
+      "human": null
+    },
+    {
+      "run_name": "triage_langgraph_agent",
+      "case_id": "TRIAGE-07",
+      "human": null
+    },
+    {
+      "run_name": "triage_langgraph_agent",
+      "case_id": "TRIAGE-08",
+      "human": null
+    },
+    {
+      "run_name": "triage_langgraph_agent",
+      "case_id": "TRIAGE-09",
+      "human": null
+    },
+    {
+      "run_name": "triage_langgraph_agent",
+      "case_id": "TRIAGE-10",
+      "human": null
+    }
+  ]
+}

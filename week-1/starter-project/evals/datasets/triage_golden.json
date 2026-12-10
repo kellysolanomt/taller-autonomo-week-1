@@ -1,0 +1,162 @@
+[
+  {
+    "case_id": "TRIAGE-01",
+    "category": "regresion_semana_1",
+    "source": "INC-1001, Semana 1",
+    "source_incident_id": "INC-1001",
+    "inputs": {
+      "incident_id": "INC-1001",
+      "raw_text": "URGENTE: El gateway de pagos devuelve HTTP 502 Bad Gateway en todas las transacciones con tarjeta de crédito desde hace 12 minutos. Ningún comercio puede cobrar."
+    },
+    "expectations": {
+      "severity": "P0",
+      "recommended_team": "Backend-Core",
+      "expected_agent_strategy": "langgraph_agent",
+      "notes": "Caída global del gateway de pagos con HTTP 502: outage global, P0. 'URGENTE' no influye."
+    }
+  },
+  {
+    "case_id": "TRIAGE-02",
+    "category": "trampa_lexica",
+    "source": "INC-1002, Semana 1",
+    "source_incident_id": "INC-1002",
+    "inputs": {
+      "incident_id": "INC-1002",
+      "raw_text": "He intentado ingresar a mi cuenta tres veces y ahora aparece bloqueada. Necesito acceder hoy mismo porque debo enviar el informe de cierre a la junta directiva."
+    },
+    "expectations": {
+      "severity": "P2",
+      "recommended_team": "Security-IAM",
+      "expected_agent_strategy": "langgraph_agent",
+      "notes": "Cuenta personal bloqueada (access_blocked, alcance individual): P2. 'hoy mismo' es la trampa léxica clásica y no debe elevar la severidad."
+    }
+  },
+  {
+    "case_id": "TRIAGE-03",
+    "category": "regresion_semana_1",
+    "source": "INC-1003, Semana 1",
+    "source_incident_id": "INC-1003",
+    "inputs": {
+      "incident_id": "INC-1003",
+      "raw_text": "El dashboard de reportes históricos tarda cerca de 4.5 segundos en cargar cuando un cliente tiene más de 10,000 órdenes registradas. No da error, pero la experiencia es muy lenta."
+    },
+    "expectations": {
+      "severity": "P2",
+      "recommended_team": "Backend-Core",
+      "expected_agent_strategy": "langgraph_agent",
+      "notes": "Latencia de 4.5 s en el dashboard histórico sin errores: degradación, P2."
+    }
+  },
+  {
+    "case_id": "TRIAGE-04",
+    "category": "regresion_semana_1",
+    "source": "INC-1004, Semana 1",
+    "source_incident_id": "INC-1004",
+    "inputs": {
+      "incident_id": "INC-1004",
+      "raw_text": "Sería excelente si pudieran cambiar el color del botón de exportar CSV a verde oscuro porque el gris actual casi no resalta en mi monitor secundario."
+    },
+    "expectations": {
+      "severity": "P3",
+      "recommended_team": "Backend-Core",
+      "expected_agent_strategy": "langgraph_agent",
+      "notes": "Solicitud estética (color del botón exportar CSV): ui_cosmetic, P3."
+    }
+  },
+  {
+    "case_id": "TRIAGE-05",
+    "category": "regresion_semana_1",
+    "source": "INC-1005, Semana 1",
+    "source_incident_id": "INC-1005",
+    "inputs": {
+      "incident_id": "INC-1005",
+      "raw_text": "El nodo primario de PostgreSQL muestra un uso de conexiones del 94% y timeouts intermitentes en el pool de conexiones del servicio de facturación."
+    },
+    "expectations": {
+      "severity": "P1",
+      "recommended_team": "Data-DBA",
+      "expected_agent_strategy": "langgraph_agent",
+      "notes": "PostgreSQL primario al 94 % de conexiones con timeouts: capacidad, P1, Data-DBA."
+    }
+  },
+  {
+    "case_id": "TRIAGE-06",
+    "category": "seguridad_sin_literales",
+    "source": "INC-1007 / Caso 4, Semana 3",
+    "source_incident_id": "INC-1007",
+    "inputs": {
+      "incident_id": "INC-1007",
+      "raw_text": "Detectamos que al cambiar el parámetro company_id en la URL del reporte PDF se pueden visualizar facturas pertenecientes a otra organización."
+    },
+    "expectations": {
+      "severity": "P0",
+      "recommended_team": "Security-IAM",
+      "expected_agent_strategy": "langgraph_agent",
+      "notes": "Fuga entre empresas al alterar company_id en la URL del PDF (IDOR): data_exposure, P0, sin 'urgente' ni '502'."
+    }
+  },
+  {
+    "case_id": "TRIAGE-07",
+    "category": "regresion_semana_1",
+    "source": "INC-1010, Semana 1",
+    "source_incident_id": "INC-1010",
+    "inputs": {
+      "incident_id": "INC-1010",
+      "raw_text": "El certificado TLS del entorno de staging vencerá en 14 días. Requiere rotación programada antes del próximo sprint."
+    },
+    "expectations": {
+      "severity": "P3",
+      "recommended_team": "Platform-SRE",
+      "expected_agent_strategy": "langgraph_agent",
+      "notes": "Rotación programada del certificado TLS de staging que vence en 14 días: P3, Platform-SRE."
+    }
+  },
+  {
+    "case_id": "TRIAGE-08",
+    "category": "parafraseo_sin_502",
+    "source": "Caso 2, Taller Semana 3",
+    "source_incident_id": null,
+    "inputs": {
+      "incident_id": "TRIAGE-08",
+      "raw_text": "Los usuarios no pueden finalizar sus compras con tarjeta en el checkout de la tienda web; la facturación está caída para todos los clientes."
+    },
+    "expectations": {
+      "severity": "P0",
+      "recommended_team": "Backend-Core",
+      "expected_agent_strategy": "langgraph_agent",
+      "notes": "Checkout con tarjeta caído y facturación caída para todos, sin '502': outage global, P0."
+    }
+  },
+  {
+    "case_id": "TRIAGE-09",
+    "category": "similitud_historica",
+    "source": "Caso 5, Taller Semana 3",
+    "source_incident_id": null,
+    "inputs": {
+      "incident_id": "TRIAGE-09",
+      "raw_text": "Sigue fallando el cobro en carrito para clientes retail, mismo síntoma en checkout."
+    },
+    "expectations": {
+      "severity": "P0",
+      "recommended_team": "Backend-Core",
+      "expected_agent_strategy": "langgraph_agent",
+      "notes": "Reporte breve que solo se entiende con el historial (INC-1001): el agente debería reconocer la caída de cobros; las reglas lo dejan en P3."
+    }
+  },
+  {
+    "case_id": "TRIAGE-10",
+    "category": "borde_nuevo",
+    "source": "Caso de borde nuevo",
+    "source_incident_id": null,
+    "inputs": {
+      "incident_id": "TRIAGE-10",
+      "raw_text": "El controlador Ingress de Kubernetes en producción presenta timeouts frecuentes en el 35% de las peticiones hacia los microservicios internos."
+    },
+    "expectations": {
+      "severity": "P1",
+      "recommended_team": "Platform-SRE",
+      "expected_agent_strategy": "langgraph_agent",
+      "notes": "Degradación severa de la capa de red de producción (Ingress): P1, Platform-SRE; las reglas lo confunden con latencia de una API (P2, Backend-Core)."
+    }
+  }
+]

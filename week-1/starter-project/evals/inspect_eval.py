@@ -24,7 +24,18 @@ from evals.run_dedup_eval import DEFAULT_TRACKING_URI, EXPERIMENT_NAME
 _RUN_NAME_COLUMN = "tags.mlflow.runName"
 _METRIC_PREFIX = "metrics."
 _METRIC_SUFFIX = "/mean"
-_STRUCTURED_KEYS = ("is_duplicate", "duplicate_of", "strategy", "candidate_ids")
+_STRUCTURED_KEYS = (
+    # Duplicados (Semana 4).
+    "is_duplicate",
+    "duplicate_of",
+    "candidate_ids",
+    # Triaje (spec 006).
+    "severity",
+    "recommended_team",
+    "similar_incident_ids",
+    # Ambos.
+    "strategy",
+)
 
 
 @dataclass

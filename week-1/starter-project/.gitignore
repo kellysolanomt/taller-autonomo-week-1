@@ -7,3 +7,6 @@ venv/
 *.db
 .pytest_cache/
 .vscode/
+mlruns/
+dist/
+*.egg-info/
