@@ -1,24 +1,25 @@
 <!--
 Sync Impact Report
-Version change: 1.1.0 → 1.2.0 (MINOR)
-Ratificación: sin cambios (2026-11-21). Última enmienda: 2026-12-01.
+Version change: 1.2.0 → 1.3.0 (MINOR)
+Ratificación: sin cambios (2026-11-21). Última enmienda: 2026-12-09.
 Principios modificados:
-  - I. Núcleo Determinista Único: el dominio permanece 100 % puro y determinista;
-    `classify_incident_report` se preserva como baseline y fallback; el dominio MUST NOT importar
-    SDKs de LLM, LangGraph ni MCP.
-  - II. Arquitectura Hexagonal Estricta: añade `TriageClassifierPort` a los puertos de salida y
-    aclara que `src/adapters/outbound/` también aloja clasificadores con IA.
-  - IV. Verificación Estática de Fronteras: la verificación Ruff cubre también los SDKs de
-    LLM/LangGraph/MCP en `src/domain/`.
-  - V. Calidad mediante Pruebas BDD: pruebas de clasificadores con IA 100 % offline con dobles.
+  - II. Arquitectura Hexagonal Estricta: el código de evaluación reside en `evals/`, fuera de
+    `src/`; `mlflow` prohibido en `src/domain/`, `src/application/` y `src/adapters/inbound/`.
+  - IV. Verificación Estática de Fronteras: Ruff `TID251` cubre la prohibición de `mlflow` en
+    esas tres capas; referencia al Principio VII.
+  - V. Calidad mediante Pruebas BDD: las pruebas del arnés de `evals/` viven en `tests/` y son
+    100 % offline (sin MLflow, sin `db-eval`, sin juez real).
 Principios añadidos:
-  - VI. Clasificadores de Triaje con IA (ADR-006): ubicación en adaptadores de salida, puerto
-    `TriageClassifierPort`, fallback determinista garantizado y pruebas offline.
+  - VII. Evaluación Sistemática y Aislada de Agentes (ADR-007): perfil `eval` (`db-eval` +
+    `mlflow`) sin tocar `db`; scorers deterministas + LLM-as-a-Judge vía `GEMINI_JUDGE_MODEL`;
+    auditoría periódica contra juicio humano.
 Secciones añadidas: ninguna. Secciones eliminadas: ninguna.
-Nota de trazabilidad: la decisión se registra en `docs/adr/006-...md` (la solicitud la citó como
-  "ADR-005", número ya ocupado por el adaptador MCP).
-Deferred TODOs: ninguno. Intents diferidos (Next Actions): actualizar `AGENTS.md` y
-  `src/domain/ruff.toml`; especificar H005 con /speckit-specify.
+Nota de trazabilidad: la solicitud citó "ADR-006"; la decisión de evaluación está registrada en
+  `docs/adr/007-evaluacion-agentes-mlflow-autohospedado.md`. ADR-006 sigue rigiendo los agentes
+  evaluados (Principio VI).
+Plantillas dependientes: leen la Constitución en tiempo de ejecución; no se modifican aquí.
+Deferred TODOs: ninguno. Intents diferidos (Next Actions): actualizar `AGENTS.md`; alinear los
+  mensajes de `ruff.toml` que citan "Artículo 2.x / Principio II".
 -->
 
 # IncidentOps Constitution
@@ -59,11 +60,16 @@ PostgreSQL (ADR-004) — y cualquier motor adicional futuro MUST integrarse del 
 filtrar detalles del driver hacia el dominio o la aplicación. La
 dirección de dependencias MUST apuntar siempre hacia adentro (adaptadores → aplicación → dominio);
 el cableado concreto (composition root) y el mapeo DTO ↔ dominio ocurren en el borde, nunca en el
-núcleo.
+núcleo. Todo código de evaluación (datasets, scorers, jueces, runners, siembra de corpus) MUST
+residir en `evals/`, fuera de `src/`, y consumir el núcleo solo como un cliente externo más
+(capa de aplicación y `src/adapters/outbound/factory.py`); `mlflow` MUST NOT importarse en
+`src/domain/`, `src/application/` ni `src/adapters/inbound/` (ADR-007).
 
 Rationale: fijar estas fronteras es la decisión estructural más difícil de revertir del proyecto
 (ADR-003); es lo que permite sustituir el motor de persistencia en H004, añadir un adaptador MCP
 sin tocar reglas de negocio, y probar el dominio determinista sin levantar infraestructura.
+Mantener la evaluación fuera de `src/` evita que dependencias pesadas y no deterministas de
+experimentación se filtren al producto (ADR-007).
 
 ### III. Gobernanza del Stack Tecnológico (ADR-001, ADR-004)
 El runtime MUST ser Python >= 3.10 gestionado con `uv`; todos los comandos se ejecutan desde
@@ -91,9 +97,10 @@ ADR cerraron explícitamente.
 ### IV. Verificación Estática de Fronteras Hexagonales (Ruff)
 `uv run ruff check src/` MUST ejecutarse y pasar en verde antes de integrar cualquier cambio en
 `src/`. Esta verificación MUST incluir la detección de imports prohibidos en `src/domain/`
-(FastAPI, Typer, `sqlite3`, Pydantic, SDKs de LLM, LangGraph, MCP o cualquier adaptador) para que
-una violación de los Principios I, II o VI falle en CI/revisión y no dependa solo de la revisión
-humana.
+(FastAPI, Typer, `sqlite3`, Pydantic, SDKs de LLM, LangGraph, MCP o cualquier adaptador), y la
+prohibición de `mlflow` mediante `TID251` en `src/domain/`, `src/application/` y
+`src/adapters/inbound/`, para que una violación de los Principios I, II, VI o VII falle en
+CI/revisión y no dependa solo de la revisión humana.
 
 Rationale: la arquitectura hexagonal es tan fuerte como su verificación; sin un chequeo estático
 automatizado, la frontera dominio/adaptador se erosiona con el tiempo sin que nadie lo note hasta
@@ -106,7 +113,9 @@ pasar en verde antes de integrar cualquier cambio. Las pruebas MUST ser determin
 de pared, con `reference_time` fijo — y MUST cubrir los bordes de SLA ya fijados en ADR-002. Antes
 de refactorizar código existente se escriben pruebas de caracterización que capturen el
 comportamiento vigente. Las pruebas de todo clasificador con IA MUST ejecutarse 100 % offline
-mediante dobles de prueba, sin red, claves de API ni cuota de LLM.
+mediante dobles de prueba, sin red, claves de API ni cuota de LLM. Lo mismo aplica al código de
+`evals/` (Principio VII): sus pruebas viven en `tests/` y MUST ejecutarse sin servidor MLflow,
+sin `db-eval` levantada y sin llamadas reales al juez LLM.
 
 Rationale: el dominio es puro y determinista precisamente para que sea exhaustivamente verificable;
 las pruebas BDD son el contrato ejecutable entre la especificación funcional (`specs/`) y el código,
@@ -125,6 +134,25 @@ dobles de prueba.
 Rationale: separa la capacidad probabilística del núcleo determinista; el agente mejora la
 cobertura frente a reportes parafraseados y falsos negativos (p. ej. IDOR), mientras que el
 dominio puro asegura disponibilidad y reproducibilidad (ADR-006).
+
+### VII. Evaluación Sistemática y Aislada de Agentes (ADR-007)
+Toda evaluación de agentes con IA (ADR-006) MUST ejecutarse contra contenedores dedicados del
+perfil `profiles: ["eval"]` de `docker-compose.yml` (`db-eval` y `mlflow`) y MUST NOT leer,
+insertar, modificar ni borrar datos en la base operativa `db`. Cada evaluación MUST combinar:
+(a) scorers deterministas que verifican contratos estructurados de la salida del agente
+(severidad, equipo, estrategia, identificadores similares y demás campos tipados), y
+(b) jueces LLM-as-a-Judge cuyo modelo MUST parametrizarse mediante la variable de entorno
+`GEMINI_JUDGE_MODEL`, nunca fijado en el código sin un valor por defecto sobreescribible. Las
+pruebas unitarias del arnés de evaluación MUST vivir en `tests/` y ejecutarse 100 % offline
+(Principio V). Los jueces LLM MUST auditarse periódicamente contra juicio humano sobre una muestra
+etiquetada; un juez cuya concordancia con el juicio humano no esté verificada MUST NOT usarse como
+único criterio para aceptar o rechazar un cambio de agente.
+
+Rationale: el comportamiento probabilístico de los agentes no se puede garantizar solo con
+aserciones exactas; los scorers deterministas detectan violaciones de contrato de forma
+reproducible, los jueces LLM cubren la calidad semántica, y la auditoría humana evita confiar en
+un juez sesgado. Aislar el entorno de evaluación protege los datos operativos y mantiene el
+runtime por defecto intacto (ADR-004, ADR-007).
 
 ## Restricciones de Dominio y Seguridad
 
@@ -181,4 +209,4 @@ enmiendas verbales ni cambios de regla sin su ADR correspondiente.
 (un nuevo puerto, un nuevo adaptador) MUST justificarse contra los principios aquí fijados. Use
 `AGENTS.md` como guía operativa de desarrollo en el día a día.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-21 | **Last Amended**: 2026-12-01
+**Version**: 1.3.0 | **Ratified**: 2026-11-21 | **Last Amended**: 2026-12-09
