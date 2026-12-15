@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "entregable-*"
+  pull_request:
+    branches:
+      - main
+
+defaults:
+  run:
+    # El código real vive en week-1/starter-project/ (ver AGENTS.md): todos los
+    # comandos de este workflow se ejecutan desde ahí.
+    working-directory: week-1/starter-project
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Instalación reproducible de dependencias (uv sync)
+        run: uv sync
+
+      - name: Ruff — estilo y fronteras hexagonales (TID251)
+        run: uv run ruff check src/ evals/ tests/
+
+      - name: Pytest con cobertura real de src/domain y src/application
+        run: >
+          uv run pytest -v
+          --cov=src/domain --cov=src/application
+          --cov-report=term-missing --cov-fail-under=80
+
+      - name: Validar docker-compose.yml (perfil eval)
+        run: docker compose --profile eval config -q
