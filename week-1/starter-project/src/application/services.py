@@ -21,6 +21,7 @@ from src.domain.models import (
     Incident,
     IncidentStatus,
     SeverityLevel,
+    SimilarIncidentMatch,
     SLAEvaluation,
     TeamName,
     TriageResult,
@@ -38,6 +39,10 @@ class ValidationError(Exception):
 
 class IncidentNotFoundError(Exception):
     """El incidente solicitado no existe en el repositorio."""
+
+
+class RepositoryNotConfiguredError(Exception):
+    """No hay una memoria semántica (`IncidentSemanticSearchPort`) configurada para este servicio."""
 
 
 @dataclass(frozen=True)
@@ -229,6 +234,37 @@ class IncidentService:
                 f"[incidentops] no se pudo indexar {incident.incident_id} en la memoria semántica: {exc}",
                 file=sys.stderr,
             )
+
+    def search_similar_incidents(
+        self,
+        query_text: str,
+        limit: int = 5,
+        only_open: bool = True,
+        exclude_incident_id: Optional[str] = None,
+        min_similarity: float = 0.45,
+    ) -> list[SimilarIncidentMatch]:
+        """Busca incidentes semánticamente parecidos usando la memoria semántica inyectada.
+
+        Delega exactamente en `IncidentSemanticSearchPort.search_similar(...)`, sin
+        reimplementar ninguna regla de similitud ni filtrado adicional (la memoria
+        semántica concreta, p. ej. pgvector, decide el ordenamiento y el recorte).
+
+        Raises:
+            RepositoryNotConfiguredError: si no se inyectó una memoria semántica
+                (`semantic_index=None`) al construir el servicio.
+        """
+        if self._semantic_index is None:
+            raise RepositoryNotConfiguredError(
+                "No hay una memoria semántica (IncidentSemanticSearchPort) configurada "
+                "para este servicio."
+            )
+        return self._semantic_index.search_similar(
+            query_text,
+            limit=limit,
+            only_open=only_open,
+            exclude_incident_id=exclude_incident_id,
+            min_similarity=min_similarity,
+        )
 
     def evaluate_incident_sla(self, incident_id: str, reference_time: datetime) -> SLAEvaluation:
         """Evalúa el SLA de un incidente persistido delegando en el dominio.

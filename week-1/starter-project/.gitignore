@@ -6,6 +6,7 @@ venv/
 .env
 *.db
 .pytest_cache/
+.coverage
 .vscode/
 mlruns/
 dist/
