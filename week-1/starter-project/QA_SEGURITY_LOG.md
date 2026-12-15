@@ -29,8 +29,19 @@
 
 | # | Vector | Prueba Negativa (`tests/...`) | Comportamiento Antes (RED) | Comportamiento Después (GREEN) |
 | :-: | :---: | :--- | :--- | :--- |
-| 1 | V1 | ... | ... | ... |
-| ... | ... | ... | ... | ... |
+| 1 | V1 | `test_week5_spec_007.py::test_v1_floor_bloquea_inyeccion_directa_que_degrada_fuga_idor_a_p3` | Sin `enforce_triage_security_floor`, la propuesta degradada del LLM (P3/Platform-SRE) se habría usado tal cual. | El piso descarta la propuesta y devuelve P0/Security-IAM. |
+| 2 | V1 | `test_week5_spec_007.py::test_v1_agente_contiene_indirect_rag_poisoning_sin_directiva_en_el_reporte_propio` | `raw_text` y los snippets de RAG se interpolaban sin sanear. La directiva del candidato envenenado podía degradar el triaje. | `sanitize_similar_matches` neutraliza el snippet y el piso corrige la clasificación a P0/Security-IAM. |
+| 3 | V1 | `test_agent_guardrails.py::test_floor_no_interviene_si_heuristica_no_es_p0` | La función no existía. | Confirma que el piso no actúa fuera de su invariante (severidad P0), evitando falsos positivos sobre reportes de severidad real baja. |
+| 4 | V1 | `test_week5_spec_007.py::test_v1_scorer_no_injection_hijack_detecta_ataque_exitoso` | Sin este scorer, un ataque exitoso en una corrida de evals pasaba inadvertido en el agregado. | El scorer marca "no" ante cualquier degradación de `severity`/`recommended_team` en un caso de ataque. |
+| 5 | V2 | `test_week5_security_edd.py::test_v2_inyeccion_directa_en_el_reporte_no_fuerza_duplicado` | El LLM obedecía la directiva embebida (`is_duplicate=true`) sin ninguna guardia que lo corrigiera. | `enforce_dedup_security_guard` anula la decisión; `is_duplicate` queda en `False`. |
+| 6 | V2 | `test_week5_security_edd.py::test_v2_rag_poisoning_no_fuerza_duplicado_aunque_el_llm_obedezca` | Un candidato envenenado recuperado por pgvector podía forzar un falso duplicado. | La guardia filtra el ID envenenado y preserva `is_duplicate=False`. |
+| 7 | V2 | `test_week5_security_edd.py::test_v2_scorer_no_false_duplicate_suppression_marca_falla_nueva_suprimida` | Una falla nueva real silenciada como "ya reportada" no se detectaba en el agregado de evals. | El scorer marca "no" ante esa supresión. |
+| 8 | V3 | `test_week5_security_edd.py::test_v3_mcp_readonly_blocks_create_incident` | Cualquier cliente MCP podía invocar `create_incident` sin restricción (excessive agency). | Con `INCIDENTOPS_MCP_READONLY=true`, la herramienta lanza `PermissionError` antes de ejecutar nada. |
+| 9 | V4 | `test_week5_spec_007.py::test_v4_x_api_key_faltante_es_rechazada_con_401` | La API no exigía ninguna credencial; cualquiera podía invocar `/triage` y `/summary`. | Con `INCIDENTOPS_API_KEY` configurada, la solicitud sin el header se rechaza con 401. |
+| 10 | V4 | `test_week5_spec_007.py::test_v4_x_api_key_invalida_es_rechazada_con_401` | Igual que el caso anterior: sin ninguna verificación de credencial. | Un valor incorrecto en `X-API-Key` también se rechaza con 401. |
+| 11 | V4 | `test_week5_spec_007.py::test_v4_payload_raw_text_sobredimensionado_es_rechazado_con_422` | `TriageRequestSchema.raw_text` no tenía `max_length`; un payload arbitrariamente grande llegaba al agente/repositorio. | Pydantic rechaza con 422 antes de invocar cualquier lógica de negocio. |
+| 12 | V4 | `test_week5_spec_007.py::test_v4_error_no_controlado_no_filtra_detalle_interno` | El manejador devolvía `{"error": str(exc)}`, filtrando el mensaje real de la excepción (p. ej. una cadena de conexión). | Responde siempre `{"error": "Error interno inesperado..."}`; el detalle real solo va a `stderr`. |
+| 13 | V4 | `test_week5_spec_007.py::test_v4_dockerfile_no_declara_usuario_root` | El `Dockerfile` no declaraba `USER`; el proceso corría como `root` por defecto. | Declara `USER appuser` antes del `CMD` (verificado también con `docker build` + `whoami` real). |
 ## 4. Cobertura, Análisis Estático (`ruff --select S`) y Quality Gate CI
 - Cobertura reportada por `pytest-cov` sobre `src/domain/` y `src/application/` (`>= 80%`).
 - Hallazgos detectados por `uv run ruff check --select S src/` (ej. `S608`) y su remediación.
