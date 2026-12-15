@@ -11,6 +11,7 @@ Implementa el experimento práctico de la Fase 1 de la Semana 1 basado en:
 import argparse
 import ast
 import json
+import sys
 from pathlib import Path
 import re
 from typing import Dict, List, Tuple
@@ -36,8 +37,8 @@ def count_tokens(text: str, encoding_name: str = "o200k_base") -> Tuple[int, str
         try:
             enc = tiktoken.get_encoding(encoding_name)
             return len(enc.encode(text)), f"tiktoken ({encoding_name})"
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001 - cualquier fallo degrada al estimador BPE
+            print(f"[context_audit] tiktoken falló ({exc}); usando estimador BPE.", file=sys.stderr)
 
     # Respaldo BPE local en caso de ejecutar fuera del entorno virtual de `uv`
     chunks = re.findall(r"[A-Za-z_]+|\d+|\s+|[^\w\s]", text)

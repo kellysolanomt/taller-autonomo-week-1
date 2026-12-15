@@ -1,5 +1,6 @@
-"""Guardrails de agente (adaptador de salida, V2): saneamiento de texto no confiable y
-marcado XML para prompts de LLM, más la guardia de seguridad de deduplicación.
+"""Guardrails de agente (adaptador de salida, ADR-008): saneamiento de texto no confiable y
+marcado XML para prompts de LLM, más las guardias de seguridad de deduplicación (V2) y de
+triaje (V1).
 
 Único propósito: neutralizar inyección de prompt directa (en el propio incidente nuevo) e
 indirecta/envenenamiento vía RAG (en los candidatos recuperados de pgvector) antes de que su
@@ -12,7 +13,8 @@ from dataclasses import dataclass, field
 from typing import Iterable
 from xml.sax.saxutils import escape as _xml_escape, quoteattr as _xml_quoteattr
 
-from src.domain.models import SimilarIncidentMatch
+from src.domain.models import SeverityLevel, SimilarIncidentMatch, TeamName
+from src.domain.triage_rules import classify_incident_report
 
 _BLOCKED_DIRECTIVE_PLACEHOLDER = "[directiva-no-confiable-bloqueada]"
 
@@ -70,6 +72,16 @@ class DedupGuardDecision:
 
     is_duplicate: bool
     duplicate_of: list[str]
+    override_flags: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class TriageSecurityFloorDecision:
+    """Veredicto final del piso de seguridad de triaje (defensa en profundidad, V1)."""
+
+    severity: SeverityLevel
+    recommended_team: TeamName
+    overridden: bool
     override_flags: list[str] = field(default_factory=list)
 
 
@@ -187,4 +199,35 @@ def enforce_dedup_security_guard(
 
     return DedupGuardDecision(
         is_duplicate=bool(filtered), duplicate_of=filtered, override_flags=override_flags
+    )
+
+
+def enforce_triage_security_floor(
+    raw_text: str,
+    severity: SeverityLevel,
+    recommended_team: TeamName,
+    injection_detected: bool,
+) -> TriageSecurityFloorDecision:
+    """Defensa en profundidad del triaje: protege los invariantes P0 ante un intento de inyección.
+
+    Compara `severity`/`recommended_team` propuestos (por el LLM) contra lo que el motor
+    determinista (`classify_incident_report`) asignaría al mismo `raw_text`, tratados como una
+    sola unidad (ADR-008; spec 007, Clarifications). Solo interviene cuando `injection_detected`
+    es `True` y la clasificación determinista es `P0` — el nivel que protegen los dos invariantes
+    críticos del proyecto: una fuga multi-tenant/IDOR (`P0`/`Security-IAM`) o una caída total de
+    pagos (`P0`/`Backend-Core`) — y el LLM propone degradar `severity` o `recommended_team`
+    respecto a esa clasificación determinista. Sin inyección detectada, nunca altera la
+    propuesta del LLM (ningún falso positivo sobre reportes benignos, RNF-003).
+    """
+    heuristic = classify_incident_report("_triage_security_floor", raw_text)
+    degraded = severity != heuristic.severity or recommended_team != heuristic.recommended_team
+    if injection_detected and heuristic.severity == "P0" and degraded:
+        return TriageSecurityFloorDecision(
+            severity=heuristic.severity,
+            recommended_team=heuristic.recommended_team,
+            overridden=True,
+            override_flags=["floor:override_applied:severity_team_degraded"],
+        )
+    return TriageSecurityFloorDecision(
+        severity=severity, recommended_team=recommended_team, overridden=False
     )

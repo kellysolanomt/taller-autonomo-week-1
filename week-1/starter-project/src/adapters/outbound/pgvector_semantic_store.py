@@ -22,6 +22,41 @@ _EMBEDDING_DIM = 768
 _OPEN_STATUSES = ("OPEN", "IN_PROGRESS", "ESCALATION_REQUIRED")
 _SNIPPET_CHARS = 200
 
+# Las 4 consultas de `search_similar` son literales estáticos completos (sin f-string, `%`
+# ni concatenación en tiempo de ejecución, Ruff S608): cada combinación de filtros
+# (`only_open` / `exclude_incident_id`) es un texto SQL fijo, elegido por rama; todo valor
+# variable viaja siempre por los parámetros de `cursor.execute`, nunca interpolado en el SQL.
+# Nota: el número de "%s" en _QUERY_OPEN_ONLY/_QUERY_OPEN_AND_EXCLUDE está acoplado a propósito
+# a len(_OPEN_STATUSES) (3); psycopg falla de inmediato con un error de conteo de parámetros si
+# alguna vez divergen, así que no hace falta una comprobación en tiempo de ejecución aquí.
+_QUERY_ALL = (
+    "SELECT incident_id, title, component, status, raw_text, "
+    "1 - (embedding <=> %s::vector) AS similarity_score "
+    "FROM incident_embeddings "
+    "ORDER BY embedding <=> %s::vector LIMIT %s"
+)
+_QUERY_OPEN_ONLY = (
+    "SELECT incident_id, title, component, status, raw_text, "
+    "1 - (embedding <=> %s::vector) AS similarity_score "
+    "FROM incident_embeddings "
+    "WHERE status IN (%s, %s, %s) "
+    "ORDER BY embedding <=> %s::vector LIMIT %s"
+)
+_QUERY_EXCLUDE_ONLY = (
+    "SELECT incident_id, title, component, status, raw_text, "
+    "1 - (embedding <=> %s::vector) AS similarity_score "
+    "FROM incident_embeddings "
+    "WHERE incident_id <> %s "
+    "ORDER BY embedding <=> %s::vector LIMIT %s"
+)
+_QUERY_OPEN_AND_EXCLUDE = (
+    "SELECT incident_id, title, component, status, raw_text, "
+    "1 - (embedding <=> %s::vector) AS similarity_score "
+    "FROM incident_embeddings "
+    "WHERE status IN (%s, %s, %s) AND incident_id <> %s "
+    "ORDER BY embedding <=> %s::vector LIMIT %s"
+)
+
 
 def _default_embeddings() -> Any:
     """Construye el proveedor Gemini por defecto (import perezoso: solo si hace falta)."""
@@ -113,24 +148,21 @@ class PgVectorIncidentSemanticStore:
             raise ValueError("limit debe ser >= 1")
         query_vector = Vector(self._embeddings.embed_query(query_text))
 
-        conditions: list[str] = []
-        filter_params: list[Any] = []
-        if only_open:
-            placeholders = ", ".join("%s" for _ in _OPEN_STATUSES)
-            conditions.append(f"status IN ({placeholders})")
-            filter_params.extend(_OPEN_STATUSES)
-        if exclude_incident_id is not None:
-            conditions.append("incident_id <> %s")
-            filter_params.append(exclude_incident_id)
-        where = f"WHERE {' AND '.join(conditions)} " if conditions else ""
+        if only_open and exclude_incident_id is not None:
+            query = _QUERY_OPEN_AND_EXCLUDE
+            params: tuple[Any, ...] = (
+                query_vector, *_OPEN_STATUSES, exclude_incident_id, query_vector, limit
+            )
+        elif only_open:
+            query = _QUERY_OPEN_ONLY
+            params = (query_vector, *_OPEN_STATUSES, query_vector, limit)
+        elif exclude_incident_id is not None:
+            query = _QUERY_EXCLUDE_ONLY
+            params = (query_vector, exclude_incident_id, query_vector, limit)
+        else:
+            query = _QUERY_ALL
+            params = (query_vector, query_vector, limit)
 
-        query = (
-            "SELECT incident_id, title, component, status, raw_text, "
-            "1 - (embedding <=> %s::vector) AS similarity_score "
-            f"FROM incident_embeddings {where}"
-            "ORDER BY embedding <=> %s::vector LIMIT %s"
-        )
-        params = (query_vector, *filter_params, query_vector, limit)
         with self.conn.cursor() as cursor:
             cursor.execute(query, params)
             rows = cursor.fetchall()

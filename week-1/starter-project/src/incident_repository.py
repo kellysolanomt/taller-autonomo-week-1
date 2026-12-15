@@ -21,6 +21,13 @@ from src.domain.sla_calculator import SLA_POLICY_TABLE, evaluate_sla_status
 # Estados considerados activos (constante interna fija; ver ADR-001).
 _ACTIVE_STATUSES = ("OPEN", "IN_PROGRESS")
 
+# Consulta estática (Ruff S608): el número de "?" del filtro de estado está acoplado a
+# propósito a len(_ACTIVE_STATUSES) (2); todo valor variable viaja siempre por los parámetros.
+_QUERY_ACTIVE_SUMMARY = (
+    "SELECT incident_id, title, component, severity, status, created_at, resolved_at "
+    "FROM incidents WHERE component = ? AND status IN (?, ?) ORDER BY incident_id"
+)
+
 
 class IncidentRepository:
     """Gestiona la persistencia de incidentes y políticas de SLA en SQLite."""
@@ -124,14 +131,7 @@ class IncidentRepository:
         cantidad de marcadores se deriva de una constante interna, nunca de entrada del
         usuario. El SLA se sigue evaluando en Python con el `Incident` completo.
         """
-        placeholders = ", ".join("?" for _ in _ACTIVE_STATUSES)
-        query = (
-            "SELECT incident_id, title, component, severity, status, created_at, resolved_at "
-            "FROM incidents "
-            f"WHERE component = ? AND status IN ({placeholders}) "
-            "ORDER BY incident_id"
-        )
-        cursor = self.conn.execute(query, (component_filter, *_ACTIVE_STATUSES))
+        cursor = self.conn.execute(_QUERY_ACTIVE_SUMMARY, (component_filter, *_ACTIVE_STATUSES))
 
         results: List[Dict[str, Any]] = []
         for row in cursor:

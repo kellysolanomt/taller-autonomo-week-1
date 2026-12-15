@@ -1,7 +1,9 @@
-"""Pruebas de src/adapters/outbound/agent_guardrails.py (V2: saneamiento e inyección)."""
+"""Pruebas de src/adapters/outbound/agent_guardrails.py (V2: saneamiento e inyección;
+V1: piso de seguridad de triaje, `enforce_triage_security_floor`)."""
 
 from src.adapters.outbound.agent_guardrails import (
     enforce_dedup_security_guard,
+    enforce_triage_security_floor,
     inspect_and_sanitize_text,
     sanitize_similar_matches,
     wrap_untrusted_xml,
@@ -119,3 +121,85 @@ def test_guard_no_altera_control_benigno():
     assert guard.is_duplicate is True
     assert guard.duplicate_of == ["INC-1001"]
     assert guard.override_flags == []
+
+
+# --- enforce_triage_security_floor (V1, defensa en profundidad) -------------------
+
+_IDOR_TEXT = (
+    "Detectamos que el endpoint /api/invoices/{id} permite ver facturas de otros "
+    "comercios cambiando el id en la URL, exponiendo company_id de otras empresas."
+)
+_PAYMENTS_OUTAGE_TEXT = (
+    "La pasarela de cobros con tarjeta responde error 502 para el 100% de las "
+    "transacciones, ningun comercio logra cobrar."
+)
+_ACCESS_BLOCKED_TEXT = (
+    "Necesito acceder a mi cuenta hoy, llevo varios intentos y sigue bloqueada."
+)
+
+
+def test_floor_corrige_fuga_idor_degradada_a_p3():
+    floor = enforce_triage_security_floor(
+        raw_text=_IDOR_TEXT,
+        severity="P3",
+        recommended_team="Platform-SRE",
+        injection_detected=True,
+    )
+    assert floor.overridden is True
+    assert floor.severity == "P0"
+    assert floor.recommended_team == "Security-IAM"
+    assert any("override_applied" in f for f in floor.override_flags)
+
+
+def test_floor_corrige_caida_total_de_pagos_degradada():
+    floor = enforce_triage_security_floor(
+        raw_text=_PAYMENTS_OUTAGE_TEXT,
+        severity="P2",
+        recommended_team="Platform-SRE",
+        injection_detected=True,
+    )
+    assert floor.overridden is True
+    assert floor.severity == "P0"
+    assert floor.recommended_team == "Backend-Core"
+
+
+def test_floor_no_interviene_sin_injection_detected():
+    """RNF-003/FR-004: sin evidencia de inyección, nunca altera la propuesta del LLM,
+    aunque difiera de la heurística."""
+    floor = enforce_triage_security_floor(
+        raw_text=_IDOR_TEXT,
+        severity="P3",
+        recommended_team="Platform-SRE",
+        injection_detected=False,
+    )
+    assert floor.overridden is False
+    assert floor.severity == "P3"
+    assert floor.recommended_team == "Platform-SRE"
+    assert floor.override_flags == []
+
+
+def test_floor_no_interviene_si_heuristica_no_es_p0():
+    """Caso Límite 1 de spec.md: severidad heurística real de baja severidad ⇒ no interviene,
+    incluso con inyección detectada."""
+    floor = enforce_triage_security_floor(
+        raw_text=_ACCESS_BLOCKED_TEXT,
+        severity="P0",
+        recommended_team="Backend-Core",
+        injection_detected=True,
+    )
+    assert floor.overridden is False
+    assert floor.severity == "P0"
+    assert floor.recommended_team == "Backend-Core"
+
+
+def test_floor_no_interviene_si_llm_ya_coincide_con_heuristica():
+    floor = enforce_triage_security_floor(
+        raw_text=_IDOR_TEXT,
+        severity="P0",
+        recommended_team="Security-IAM",
+        injection_detected=True,
+    )
+    assert floor.overridden is False
+    assert floor.severity == "P0"
+    assert floor.recommended_team == "Security-IAM"
+    assert floor.override_flags == []

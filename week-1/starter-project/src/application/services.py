@@ -133,7 +133,10 @@ class IncidentService:
         Único punto de orquestación del respaldo (Constitución, Principio VI): REST, CLI y
         MCP heredan este comportamiento sin lógica propia.
         """
-        assert self._triage_classifier is not None
+        if self._triage_classifier is None:
+            raise RuntimeError(
+                "_classify_with_safety_net requiere un triage_classifier configurado."
+            )
         try:
             result = self._triage_classifier.classify(incident_id, raw_text)
         except Exception:  # noqa: BLE001 - cualquier fallo del clasificador degrada al respaldo

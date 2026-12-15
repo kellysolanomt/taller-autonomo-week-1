@@ -1,6 +1,6 @@
 """Esquemas Pydantic del adaptador REST: solo forma de entrada/salida, sin reglas de negocio."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.domain.models import (
     ImpactScope,
@@ -10,12 +10,18 @@ from src.domain.models import (
     TeamName,
 )
 
+# Límites de transporte HTTP (V4, spec 007 FR-009): defensa adicional de forma, independiente
+# de la validación de negocio (vacíos/espacios) que sigue viviendo solo en `IncidentService`.
+MAX_INCIDENT_ID_LENGTH = 64
+MAX_TITLE_LENGTH = 200
+MAX_RAW_TEXT_LENGTH = 4000
+
 
 class TriageRequestSchema(BaseModel):
     """Cuerpo de la solicitud `POST /api/v1/incidents/triage`."""
 
-    incident_id: str
-    raw_text: str
+    incident_id: str = Field(max_length=MAX_INCIDENT_ID_LENGTH)
+    raw_text: str = Field(max_length=MAX_RAW_TEXT_LENGTH)
 
 
 class TriageResponseSchema(BaseModel):

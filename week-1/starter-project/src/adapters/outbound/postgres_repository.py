@@ -20,6 +20,19 @@ from src.domain.sla_calculator import SLA_POLICY_TABLE
 # Estados considerados activos (constante interna fija; ver ADR-001).
 _ACTIVE_STATUSES = ("OPEN", "IN_PROGRESS")
 
+# Consultas estáticas (Ruff S608): el número de "%s" del filtro de estado está acoplado a
+# propósito a len(_ACTIVE_STATUSES) (2); todo valor variable viaja siempre por los parámetros
+# de `cursor.execute`, nunca interpolado en el SQL.
+_QUERY_OPEN_DUPLICATES = (
+    "SELECT * FROM incidents "
+    "WHERE component = %s AND symptom_category = %s AND status IN (%s, %s) "
+    "ORDER BY incident_id"
+)
+_QUERY_ACTIVE_BY_COMPONENT = (
+    "SELECT * FROM incidents WHERE component = %s AND status IN (%s, %s) ORDER BY incident_id"
+)
+_QUERY_ACTIVE_ALL = "SELECT * FROM incidents WHERE status IN (%s, %s) ORDER BY incident_id"
+
 
 class PostgresIncidentRepository:
     """Implementa `IncidentRepositoryPort` sobre PostgreSQL vía `psycopg`."""
@@ -110,35 +123,21 @@ class PostgresIncidentRepository:
         return self._row_to_incident(row) if row else None
 
     def find_open_duplicates(self, component: str, symptom_category: str) -> list[Incident]:
-        placeholders = ", ".join("%s" for _ in _ACTIVE_STATUSES)
-        query = (
-            "SELECT * FROM incidents "
-            f"WHERE component = %s AND symptom_category = %s AND status IN ({placeholders}) "
-            "ORDER BY incident_id"
-        )
         with self.conn.cursor() as cursor:
-            cursor.execute(query, (component, symptom_category, *_ACTIVE_STATUSES))
+            cursor.execute(
+                _QUERY_OPEN_DUPLICATES, (component, symptom_category, *_ACTIVE_STATUSES)
+            )
             rows = cursor.fetchall()
         return [self._row_to_incident(row) for row in rows]
 
     def list_active_incidents(self, component_filter: Optional[str] = None) -> list[Incident]:
-        placeholders = ", ".join("%s" for _ in _ACTIVE_STATUSES)
-        if component_filter is not None:
-            query = (
-                "SELECT * FROM incidents "
-                f"WHERE component = %s AND status IN ({placeholders}) "
-                "ORDER BY incident_id"
-            )
-            params: tuple = (component_filter, *_ACTIVE_STATUSES)
-        else:
-            query = (
-                "SELECT * FROM incidents "
-                f"WHERE status IN ({placeholders}) "
-                "ORDER BY incident_id"
-            )
-            params = _ACTIVE_STATUSES
         with self.conn.cursor() as cursor:
-            cursor.execute(query, params)
+            if component_filter is not None:
+                cursor.execute(
+                    _QUERY_ACTIVE_BY_COMPONENT, (component_filter, *_ACTIVE_STATUSES)
+                )
+            else:
+                cursor.execute(_QUERY_ACTIVE_ALL, _ACTIVE_STATUSES)
             rows = cursor.fetchall()
         return [self._row_to_incident(row) for row in rows]
 

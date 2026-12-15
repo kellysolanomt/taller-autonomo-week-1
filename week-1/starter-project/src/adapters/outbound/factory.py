@@ -126,3 +126,15 @@ def is_mcp_readonly_enabled() -> bool:
         os.environ.get("INCIDENTOPS_MCP_READONLY", "false").strip().lower()
         in _MCP_READONLY_ENABLED_VALUES
     )
+
+
+def get_configured_api_key() -> Optional[str]:
+    """Lee `INCIDENTOPS_API_KEY` (V4, spec 007 FR-006/FR-007).
+
+    Vacía o no configurada → `None`: la API REST mantiene compatibilidad abierta (sin exigir
+    `X-API-Key`), mismo criterio por defecto que `is_mcp_readonly_enabled`. Con un valor no
+    vacío, el adaptador de entrada REST (`src/adapters/inbound/api/app.py`) exige que ese valor
+    coincida exactamente con el encabezado `X-API-Key` en los endpoints de negocio.
+    """
+    value = os.environ.get("INCIDENTOPS_API_KEY", "").strip()
+    return value or None

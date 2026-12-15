@@ -18,6 +18,19 @@ from src.domain.sla_calculator import SLA_POLICY_TABLE
 # Estados considerados activos (constante interna fija; ver ADR-001).
 _ACTIVE_STATUSES = ("OPEN", "IN_PROGRESS")
 
+# Consultas estáticas (Ruff S608): el número de "?" del filtro de estado está acoplado a
+# propósito a len(_ACTIVE_STATUSES) (2); todo valor variable viaja siempre por los parámetros
+# de `conn.execute`, nunca interpolado en el SQL.
+_QUERY_OPEN_DUPLICATES = (
+    "SELECT * FROM incidents "
+    "WHERE component = ? AND symptom_category = ? AND status IN (?, ?) "
+    "ORDER BY incident_id"
+)
+_QUERY_ACTIVE_BY_COMPONENT = (
+    "SELECT * FROM incidents WHERE component = ? AND status IN (?, ?) ORDER BY incident_id"
+)
+_QUERY_ACTIVE_ALL = "SELECT * FROM incidents WHERE status IN (?, ?) ORDER BY incident_id"
+
 
 class SQLiteIncidentRepository:
     """Implementa `IncidentRepositoryPort` sobre `sqlite3` de la biblioteca estándar."""
@@ -98,32 +111,18 @@ class SQLiteIncidentRepository:
         return self._row_to_incident(row) if row else None
 
     def find_open_duplicates(self, component: str, symptom_category: str) -> list[Incident]:
-        placeholders = ", ".join("?" for _ in _ACTIVE_STATUSES)
-        query = (
-            "SELECT * FROM incidents "
-            f"WHERE component = ? AND symptom_category = ? AND status IN ({placeholders}) "
-            "ORDER BY incident_id"
+        cursor = self.conn.execute(
+            _QUERY_OPEN_DUPLICATES, (component, symptom_category, *_ACTIVE_STATUSES)
         )
-        cursor = self.conn.execute(query, (component, symptom_category, *_ACTIVE_STATUSES))
         return [self._row_to_incident(row) for row in cursor]
 
     def list_active_incidents(self, component_filter: Optional[str] = None) -> list[Incident]:
-        placeholders = ", ".join("?" for _ in _ACTIVE_STATUSES)
         if component_filter is not None:
-            query = (
-                "SELECT * FROM incidents "
-                f"WHERE component = ? AND status IN ({placeholders}) "
-                "ORDER BY incident_id"
+            cursor = self.conn.execute(
+                _QUERY_ACTIVE_BY_COMPONENT, (component_filter, *_ACTIVE_STATUSES)
             )
-            params: tuple = (component_filter, *_ACTIVE_STATUSES)
         else:
-            query = (
-                "SELECT * FROM incidents "
-                f"WHERE status IN ({placeholders}) "
-                "ORDER BY incident_id"
-            )
-            params = _ACTIVE_STATUSES
-        cursor = self.conn.execute(query, params)
+            cursor = self.conn.execute(_QUERY_ACTIVE_ALL, _ACTIVE_STATUSES)
         return [self._row_to_incident(row) for row in cursor]
 
     def check_health(self) -> bool:
