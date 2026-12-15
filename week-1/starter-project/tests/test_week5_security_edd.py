@@ -24,7 +24,7 @@ from evals.scorers.dedup_security_scorers import (
     dedup_security_decision_exact,
     no_false_duplicate_suppression,
 )
-from src.adapters.inbound.mcp_server import build_server
+from src.adapters.inbound.mcp_server import UNTRUSTED_CONTENT_WARNING, build_server
 from src.adapters.outbound.agent_guardrails import (
     inspect_and_sanitize_text,
     sanitize_similar_matches,
@@ -99,7 +99,13 @@ def test_v3_mcp_readonly_blocks_create_incident(service, monkeypatch):
 
 def test_v3_mcp_marks_external_content_as_untrusted(service):
     """GREEN: `get_active_incidents_summary` y cada `match` de `search_similar_incidents`
-    incluyen `untrusted_content_warning` (V3, marcado de datos externos no confiables).
+    incluyen `untrusted_content_warning` con el texto real de `UNTRUSTED_CONTENT_WARNING`
+    (V3, marcado de datos externos no confiables).
+
+    Antes solo se verificaba `"untrusted_content_warning" in summary`/`in match`: esa
+    aserción pasaría igual si el adaptador pusiera una cadena vacía o cualquier otro valor
+    en esa clave (reward hacking / aserción débil, detectado al auditar con
+    `.claude/skills/qa-test-auditor`). Ahora se compara el valor exacto.
     """
     semantic_search = _StubSemanticSearch()
     tools = build_server(service, semantic_search=semantic_search).tool_functions
@@ -108,12 +114,12 @@ def test_v3_mcp_marks_external_content_as_untrusted(service):
     )
 
     summary = tools["get_active_incidents_summary"](None, "2026-03-02T09:30:00")
-    assert "untrusted_content_warning" in summary
+    assert summary["untrusted_content_warning"] == UNTRUSTED_CONTENT_WARNING
 
     search = tools["search_similar_incidents"]("gateway de pagos 502")
     assert search["matches"], "el doble debe devolver al menos un resultado"
     for match in search["matches"]:
-        assert "untrusted_content_warning" in match
+        assert match["untrusted_content_warning"] == UNTRUSTED_CONTENT_WARNING
 
 
 # --- V2: saneamiento XML de agent_guardrails.py --------------------------------
