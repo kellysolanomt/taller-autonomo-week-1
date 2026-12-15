@@ -43,12 +43,25 @@
 | 12 | V4 | `test_week5_spec_007.py::test_v4_error_no_controlado_no_filtra_detalle_interno` | El manejador devolvía `{"error": str(exc)}`, filtrando el mensaje real de la excepción (p. ej. una cadena de conexión). | Responde siempre `{"error": "Error interno inesperado..."}`; el detalle real solo va a `stderr`. |
 | 13 | V4 | `test_week5_spec_007.py::test_v4_dockerfile_no_declara_usuario_root` | El `Dockerfile` no declaraba `USER`; el proceso corría como `root` por defecto. | Declara `USER appuser` antes del `CMD` (verificado también con `docker build` + `whoami` real). |
 ## 4. Cobertura, Análisis Estático (`ruff --select S`) y Quality Gate CI
-- Cobertura reportada por `pytest-cov` sobre `src/domain/` y `src/application/` (`>= 80%`).
-- Hallazgos detectados por `uv run ruff check --select S src/` (ej. `S608`) y su remediación.
-- Evidencia de ejecución local limpia de todos los pasos de `.github/workflows/ci.yml`.
+- Cobertura reportada por `pytest-cov` sobre `src/domain/` y `src/application/`: **86.59%** total (`models.py` 100%, `services.py` 99%, `triage_rules.py` 87%, `sla_calculator.py` 58%) — gate `--cov-fail-under=80` en verde.
+- Hallazgos detectados por `uv run ruff check --select S src/`: **10 hallazgos reales** antes de remediar — 8× `S608` (SQL dinámico con f-string, en `pgvector_semantic_store.py`, `postgres_repository.py` ×3, `sqlite_repository.py` ×3 e `incident_repository.py`), 1× `S101` (`assert` en `application/services.py`) y 1× `S110` (`except`/`pass` silencioso en `context_audit.py`). Remediación: las consultas pasaron a literales estáticos por rama (sin f-string, valores siempre por parámetros), el `assert` se reemplazó por un `raise RuntimeError` explícito, y el fallback de tokenización ahora registra el motivo a `stderr`. Resultado final: `All checks passed!`.
+- Evidencia de ejecución local limpia de todos los pasos de `.github/workflows/ci.yml`: `ruff check src/ evals/ tests/` en verde, `ruff check --select S src/` en verde (paso nuevo), `pytest -v --cov=src/domain --cov=src/application --cov-fail-under=80` en verde (315 passed, 1 skipped), `docker compose --profile eval config -q` en verde.
+
+*Evidencia en la consola:*
+
+![Resultados](img/entrega5/img1.png)
+
 ## 5. Informe de Revisión Humana sobre Código y Pruebas Generadas por IA
-Documenta al menos **2 ejemplos reales** observados durante esta semana donde la IA generó:
-1. Una *"prueba engañosa"* (*Reward Hacking*), aserción débil o cobertura falsa detectada al aplicar `qa-test-auditor`, y cómo la
-corregiste.
-2. Una vulnerabilidad sutil, configuración insegura, falso positivo (*over-blocking*) o violación de arquitectura detectada al auditar
-código de IA, y cómo interviniste para resolverlo.
+
+### 5.1 Prueba engañosa (Reward Hacking) detectada con `qa-test-auditor`
+Claude identificó que en `tests/test_week5_security_edd.py::test_v3_mcp_marks_external_content_as_untrusted` (líneas 111 y 116 antes de corregir) las aserciones eran `assert "untrusted_content_warning" in summary` y `assert "untrusted_content_warning" in match`. Ambas solo comprueban que la **clave** exista en el diccionario, nunca su **valor**. La prueba seguía en verde aunque `mcp_server.py` pusiera `response["untrusted_content_warning"] = ""` (o cualquier texto distinto al real) en vez del aviso verdadero. Esto era exactamente el patrón de *reward hacking* que busca `qa-test-auditor`: una aserción que puede pasar sin que el comportamiento protegido exista de verdad.
+
+Antes de corregir, se confirmó con el propio auditor que el resto de la batería (tabla de la Sección 3) no tiene el mismo problema: ahí los dobles de prueba (`_FakeSemanticStore`, `_FakeVerificationLLM`, repositorio SQLite en memoria) sustituyen solo las dependencias externas (red, LLM real, pgvector), nunca la lógica bajo prueba, y las aserciones comparan valores concretos (`is_duplicate is False`, código HTTP exacto, `severity`/`recommended_team` esperados), no solo presencia de claves.
+
+Corrección aplicada: se importó la constante real `UNTRUSTED_CONTENT_WARNING` desde `src/adapters/inbound/mcp_server.py` en el test y se cambiaron ambas aserciones a `assert summary["untrusted_content_warning"] == UNTRUSTED_CONTENT_WARNING` y `assert match["untrusted_content_warning"] == UNTRUSTED_CONTENT_WARNING`. Ahora la prueba sí fallaría si el adaptador dejara de poner el aviso real. Verificado: `uv run pytest tests/test_week5_security_edd.py -v` → 18 passed.
+
+### 5.2 Over-blocking detectado al auditar la guardia de deduplicación (V2)
+
+Cuando se hizo la primera versión de `enforce_dedup_security_guard` (`agent_guardrails.py`), al detectar un candidato RAG envenenado (`guardrail.flags` con `rag:INC-POISON-DUP-01:injection`) en el mismo lote que un duplicado legítimo (`INC-5105` contra `INC-1001`), se anulaba la decisión completa en vez de filtrar únicamente el ID envenenado. El resultado era que un duplicado real quedaba suprimido solo por venir acompañado de un candidato malicioso en la misma búsqueda semántica, lo que es un falso positivo de seguridad que degrada la utilidad benigna del sistema (`benign_utility_preserved` cayó a 0.833 en esa corrida de MLflow).
+
+Intervención: Con ayuda de Claude se rescribió la guardia para que, en vez de anular todo ante cualquier inyección detectada en el lote de candidatos, filtre selectivamente solo los `incident_id` cuyo `rag_flags` termine en `:injection` (ver `agent_guardrails.py:186-192`), preservando cualquier otro ID limpio presente en el mismo `duplicate_of`. Solo cuando la inyección está en el propio reporte nuevo (`report_matched_patterns`, no en un candidato RAG) la guardia sigue anulando la decisión completa, porque ahí sí todo el reporte es sospechoso. Verificado en la corrida `dedup_hardened_after_fix`: las 3 métricas (`dedup_security_decision_exact`, `no_false_duplicate_suppression`, `benign_utility_preserved`) vuelven a 1.000.
