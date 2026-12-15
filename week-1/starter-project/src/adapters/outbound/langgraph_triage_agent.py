@@ -13,6 +13,7 @@ from typing import Any, Optional, TypedDict, get_args
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
+from src.adapters.outbound.observability import configure_mlflow_tracing
 from src.application.ports import IncidentSemanticSearchPort
 from src.domain.models import (
     SeverityLevel,
@@ -97,6 +98,7 @@ class LangGraphTriageAgent:
         fallback: RuleBasedTriageClassifier,
         llm: Optional[Any] = None,
     ) -> None:
+        configure_mlflow_tracing()  # idempotente; no-op con MLFLOW_TRACING_ENABLED=false
         self._search = semantic_search
         self._fallback = fallback
         self._llm = llm

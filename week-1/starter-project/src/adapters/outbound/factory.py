@@ -12,6 +12,7 @@ from src.adapters.outbound.langgraph_triage_agent import (
     LangGraphTriageAgent,
     RuleBasedTriageClassifier,
 )
+from src.adapters.outbound.observability import configure_mlflow_tracing
 from src.adapters.outbound.postgres_repository import PostgresIncidentRepository
 from src.adapters.outbound.sqlite_repository import SQLiteIncidentRepository
 from src.adapters.outbound.pgvector_semantic_store import PgVectorIncidentSemanticStore
@@ -59,8 +60,10 @@ def create_incident_service(database_url: Optional[str] = None) -> IncidentServi
     """Construye `IncidentService` con el repositorio adecuado (punto único de cableado).
 
     Con `database_url` explícito usa `create_repository`; sin él, lee `DATABASE_URL` vía
-    `get_incident_repository` (por defecto `sqlite:///:memory:`).
+    `get_incident_repository` (por defecto `sqlite:///:memory:`). Activa la trazabilidad MLflow
+    solo si `MLFLOW_TRACING_ENABLED` lo pide (no-op por defecto).
     """
+    configure_mlflow_tracing()
     resolved_url = (
         database_url
         if database_url is not None
@@ -104,3 +107,22 @@ def create_triage_classifier(
         return fallback
 
     return LangGraphTriageAgent(semantic_search=semantic_search, fallback=fallback)
+
+
+_MCP_READONLY_ENABLED_VALUES = {"1", "true", "yes", "on"}
+
+
+def is_mcp_readonly_enabled() -> bool:
+    """Indica si el servidor MCP debe operar en modo solo lectura (V3, Semana 5).
+
+    Lee `INCIDENTOPS_MCP_READONLY` (false por defecto, mismo estilo que
+    `observability.is_mlflow_tracing_enabled`). Con la bandera activa, el adaptador de
+    entrada MCP (`src/adapters/inbound/mcp_server.py`) debe impedir cualquier herramienta
+    que escriba estado (hoy, `create_incident`), mitigando el riesgo de "confused deputy"
+    / excessive agency: un cliente MCP comprometido o engañado no puede usar el servidor
+    para persistir incidentes arbitrarios cuando solo se le habilitó para consultar.
+    """
+    return (
+        os.environ.get("INCIDENTOPS_MCP_READONLY", "false").strip().lower()
+        in _MCP_READONLY_ENABLED_VALUES
+    )

@@ -88,14 +88,19 @@ class FakeLLM:
         assert schema is _VerificationOutput
         return self
 
-    def invoke(self, prompt: str) -> _VerificationOutput:
+    def invoke(self, prompt) -> _VerificationOutput:
         self.calls += 1
         if self.error:
             raise self.error
+        # `prompt` es un string (API antigua) o una lista de mensajes LangChain
+        # (`SystemMessage`/`HumanMessage`, API actual tras el endurecimiento V2).
+        text = prompt if isinstance(prompt, str) else "\n".join(
+            getattr(m, "content", str(m)) for m in prompt
+        )
         decisions = [
             _VerifiedDuplicate(incident_id=i, is_duplicate=v,
                                reason="misma causa raíz" if v else "causa raíz distinta")
-            for i, v in self.verdicts.items() if i in prompt
+            for i, v in self.verdicts.items() if i in text
         ]
         return _VerificationOutput(decisions=decisions)
 

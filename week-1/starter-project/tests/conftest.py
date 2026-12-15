@@ -26,6 +26,7 @@ def _aislar_entorno_del_proveedor_de_modelos(monkeypatch: pytest.MonkeyPatch) ->
     """
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("MLFLOW_TRACING_ENABLED", raising=False)
 
 
 @pytest.fixture
